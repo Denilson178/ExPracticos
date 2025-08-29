@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CodyPracti - Registro</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+
+  <style>
+    :root{
+      /* paleta base "pera" + acentos */
+      --pear-1:#b8e994;
+      --pear-2:#78e08f;
+      --accent-alumno:#ff6f61; /* coral */
+      --accent-maestro:#ff9f43; /* naranja */
+    }
+    body{
+      min-height:100vh;
+      background: linear-gradient(135deg, var(--pear-1), var(--pear-2));
+      display:flex; align-items:center; justify-content:center;
+    }
+    .card-registro{
+      width:100%; max-width:520px; border-radius:20px;
+      box-shadow:0 10px 30px rgba(0,0,0,.15);
+    }
+    .brand{
+      font-weight:700;
+      letter-spacing:.3px;
+    }
+    .role-chip{
+      display:inline-block;
+      padding:.25rem .6rem; border-radius:999px;
+      font-size:.85rem; font-weight:600; color:#fff;
+      background: var(--accent-alumno); /* default alumno */
+      transition: background .2s ease;
+    }
+    .btn-regresar{
+      background:#95a5a6; color:#fff;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card card-registro p-4 bg-white">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <h2 class="m-0 brand">🧩 CodyPracti</h2>
+      <span id="roleChip" class="role-chip">Alumno</span>
+    </div>
+    <p class="text-muted mb-4">Crea tu cuenta para empezar a usar la plataforma.</p>
+
+    <!-- Formulario de Registro -->
+    <form id="registroForm" method="POST" action="/registro" novalidate>
+      <!-- Tipo de usuario -->
+      <div class="mb-3">
+        <label for="tipo_usuario" class="form-label">Tipo de usuario</label>
+        <select id="tipo_usuario" name="tipo_usuario" class="form-select" required>
+          <option value="" selected disabled>Selecciona una opción</option>
+          <option value="alumno">Alumno</option>
+          <option value="maestro">Maestro</option>
+        </select>
+        <div class="invalid-feedback">Selecciona tu tipo de usuario.</div>
+      </div>
+
+      <!-- Nombre -->
+      <div class="mb-3">
+        <label for="nombre" class="form-label">Nombre</label>
+        <input type="text" id="nombre" name="nombre" class="form-control" placeholder="Ej. María" required minlength="3" maxlength="100">
+        <div class="invalid-feedback">Ingresa tu nombre (mín. 3 caracteres).</div>
+      </div>
+
+        <!-- Apellido -->
+        <div class="mb-3">
+          <label for="apellido" class="form-label">Apellidos</label>
+          <input type="text" id="apellido" name="apellido" class="form-control" placeholder="Ej. Hernández" required minlength="3" maxlength="100">
+          <div class="invalid-feedback">Ingresa tu apellido (mín. 3 caracteres).</div>
+        </div>
+
+      <!-- Correo -->
+      <div class="mb-3">
+        <label for="correo" class="form-label">Correo electrónico</label>
+        <input type="email" id="correo" name="correo" class="form-control" placeholder="tu@correo.com" required maxlength="150">
+        <div class="invalid-feedback">Ingresa un correo válido.</div>
+      </div>
+
+      <!-- Matrícula -->
+      <div class="mb-3">
+        <label for="matricula" class="form-label">Matrícula</label>
+        <input type="text" id="matricula" name="matricula" class="form-control"
+               placeholder="Ej. A01234567"
+               pattern="[A-Za-z0-9\-]{4,20}">
+        <div class="form-text">Para alumnos es obligatoria. Formato alfanumérico, 4–20 caracteres.</div>
+        <div class="invalid-feedback">La matrícula debe ser alfanumérica (4–20). Si eres maestro puedes dejarla vacía.</div>
+      </div>
+
+      <!-- Contraseña -->
+      <div class="mb-3">
+        <label for="contrasena" class="form-label">Contraseña</label>
+        <div class="input-group">
+          <input type="password" id="contrasena" name="contrasena" class="form-control" placeholder="Mínimo 6 caracteres" required minlength="6">
+          <button class="btn btn-outline-secondary" type="button" id="togglePwd">Ver</button>
+        </div>
+        <div class="invalid-feedback">La contraseña debe tener al menos 6 caracteres.</div>
+      </div>
+
+      <!-- Botón confirmar -->
+      <div class="d-grid gap-2">
+        <button type="submit" class="btn btn-success">Crear cuenta</button>
+        <a href="/login" class="btn btn-outline-primary">Ya tengo cuenta</a>
+        <button type="button" class="btn btn-regresar" onclick="history.back()">Regresar</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Referencias
+    const form = document.getElementById('registroForm');
+    const tipoUsuario = document.getElementById('tipo_usuario');
+    const matricula = document.getElementById('matricula');
+    const roleChip = document.getElementById('roleChip');
+    const togglePwd = document.getElementById('togglePwd');
+    const pwd = document.getElementById('contrasena');
+
+    // Validación Bootstrap + regla dinámica de matrícula
+    (function () {
+      'use strict';
+      // Cambiar acento y obligatoriedad de matrícula por rol
+      tipoUsuario.addEventListener('change', () => {
+        const rol = tipoUsuario.value;
+        if (rol === 'alumno') {
+          roleChip.textContent = 'Alumno';
+          roleChip.style.background = getComputedStyle(document.documentElement).getPropertyValue('--accent-alumno');
+          matricula.required = true;
+        } else if (rol === 'maestro') {
+          roleChip.textContent = 'Maestro';
+          roleChip.style.background = getComputedStyle(document.documentElement).getPropertyValue('--accent-maestro');
+          matricula.required = false;
+        }
+      });
+
+      // Submit con validación
+      form.addEventListener('submit', (event) => {
+        if (!form.checkValidity()) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        form.classList.add('was-validated');
+      }, false);
+    })();
+
+    // Mostrar/Ocultar contraseña
+    togglePwd.addEventListener('click', () => {
+      const isPwd = pwd.type === 'password';
+      pwd.type = isPwd ? 'text' : 'password';
+      togglePwd.textContent = isPwd ? 'Ocultar' : 'Ver';
+    });
+  </script>
+</body>
+</html>

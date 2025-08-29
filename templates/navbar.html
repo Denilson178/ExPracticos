@@ -1,0 +1,96 @@
+<!-- navbar.html -->
+<nav class="navbar navbar-expand-lg navbar-light bg-light mb-4">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">CodyPracti</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto">
+          {% if usuario.rol == 'alumno' %}
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('perfil') }}">Perfil</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('dashboard_alumno') }}">Materias</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('examenes_alumno') }}">Exámenes</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('logout') }}">Cerrar sesión</a>
+            </li>
+          {% elif usuario.rol == 'maestro' %}
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('perfil') }}">Perfil</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('dashboard_maestro') }}">Materias</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('ejercicios') }}">Ejercicios</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('crear_examen') }}">Crear Examen</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="{{ url_for('logout') }}">Cerrar sesión</a>
+            </li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+  </nav>
+  
+
+<script>
+    // Obtener tipo de usuario desde Flask (variable inyectada en el template)
+    const tipoUsuario = "{{ session['rol'] }}"; // 'alumno' o 'maestro'
+
+    const navbar = document.getElementById('navbarPrincipal');
+    const linksUsuario = document.getElementById('linksUsuario');
+
+    linksUsuario.innerHTML = '';
+
+    if(tipoUsuario === 'maestro'){
+        navbar.style.background = 'linear-gradient(to right, #e6f7e6, #ffcc99)'; // pera + naranja
+        const enlacesMaestro = [
+            {texto: 'Materias', href: 'pantalla_maestro'},
+            {texto: 'Ejercicios', href: 'ejercicios'},
+            {texto: 'Crear Examen', href: 'crear_examen'},
+            {texto: 'Perfil', href: 'perfil_maestro'}
+        ];
+        enlacesMaestro.forEach(link => {
+            const li = document.createElement('li');
+            li.className = 'nav-item';
+            li.innerHTML = `<a class="nav-link" href="{{ url_for('${link.href}') }}">${link.texto}</a>`;
+            linksUsuario.appendChild(li);
+        });
+
+    } else {
+        navbar.style.background = 'linear-gradient(to right, #e6f7e6, #ff6f61)'; // pera + coral
+        const enlacesAlumno = [
+            {texto: 'Materias', href: 'pantalla_alumno'},
+            {texto: 'Exámenes', href: 'examenes_alumno'},
+            {texto: 'Perfil', href: 'perfil_alumno'}
+        ];
+        enlacesAlumno.forEach(link => {
+            const li = document.createElement('li');
+            li.className = 'nav-item';
+            li.innerHTML = `<a class="nav-link" href="{{ url_for('${link.href}') }}">${link.texto}</a>`;
+            linksUsuario.appendChild(li);
+        });
+    }
+
+    // Botón Cerrar sesión
+    const liCerrar = document.createElement('li');
+    liCerrar.className = 'nav-item';
+    liCerrar.innerHTML = `<button class="btn btn-outline-danger ms-2" onclick="cerrarSesion()">Cerrar sesión</button>`;
+    linksUsuario.appendChild(liCerrar);
+
+    function cerrarSesion() {
+        alert("Sesión cerrada (simulado).");
+        window.location.href = "{{ url_for('login') }}";
+    }
+</script>

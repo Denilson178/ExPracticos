@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>CodyPracti - Perfil Maestro</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(to right, #e6f7e6, #ffcc99);
+        }
+        .perfil-card {
+            border-radius: 12px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            padding: 20px;
+            margin-top: 30px;
+            background-color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light shadow">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold" href="#">CodyPracti</a>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('pantalla_maestro') }}">Materias</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('ejercicios') }}">Ejercicios</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('crear_examen') }}">Crear examen</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('perfil_maestro') }}">Perfil</a></li>
+                    <li class="nav-item"><a class="nav-link text-danger" href="{{ url_for('logout') }}">Cerrar Sesión</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <h3>Perfil del Maestro</h3>
+        <a href="{{ url_for('pantalla_maestro') }}" class="btn btn-secondary mb-3">Regresar</a>
+
+        <div class="perfil-card">
+            <form method="POST">
+                <div class="mb-3">
+                    <label class="form-label"><strong>Nombre:</strong></label>
+                    <input type="text" class="form-control" name="nombre" value="{{ maestro.nombre }}" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label"><strong>Correo:</strong></label>
+                    <input type="email" class="form-control" name="email" value="{{ maestro.email }}" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label"><strong>Matrícula:</strong></label>
+                    <input type="text" class="form-control" value="{{ maestro.id_usuario }}" readonly>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label"><strong>Nueva contraseña (opcional):</strong></label>
+                    <input type="password" class="form-control" name="password">
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" name="editar" class="btn btn-primary">Guardar cambios</button>
+                    <button type="submit" name="baja" class="btn btn-danger" onclick="return confirm('¿Seguro que deseas darte de baja?');">Darse de baja</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</body>
+</html>
+
+</html>
