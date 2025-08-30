@@ -50,3 +50,4 @@ código de materia de merlín: MAT2588
 para actualizar en repositorio de github:
 git bash here en carpeta de proyecto, git add . , git commit "", git push -u origin main
 git log para revisar los commit
+para actualizar el repo: git status (checa los últimos cambios), git add ., git commit -m "", git push
