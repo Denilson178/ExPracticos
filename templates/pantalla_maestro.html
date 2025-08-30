@@ -51,11 +51,6 @@
         <h3>Bienvenido, {{ maestro.nombre }} {{ maestro.apellido }}</h3>
         <p>Dashboard de Materias</p>
         
-        <!-- Botón Crear Nueva Materia -->
-        <button class="btn btn-success btn-crear" data-bs-toggle="modal" data-bs-target="#modalCrearMateria">
-            Crear nueva materia
-        </button>
-        
         <!-- Materias del maestro -->
         <div class="row">
             {% for materia in materias %}
@@ -85,22 +80,12 @@
         <button type="submit" class="btn btn-success">Crear</button>
     </form>
 
-    <!--Boton para cerrar sesion?-->
-    <a href="{{ url_for('logout') }}">Cerrar Sesión</a>
-
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Simulación de creación de materia con código único
-        document.getElementById('formCrearMateria').addEventListener('submit', function(e){
-            e.preventDefault();
-            const nombre = document.getElementById('nombreMateria').value;
-            const desc = document.getElementById('descMateria').value;
-            const codigo = 'MAT' + Math.floor(Math.random() * 9000 + 1000); // código aleatorio de 4 dígitos
-            alert(`Materia creada:\nNombre: ${nombre}\nDescripción: ${desc}\nCódigo: ${codigo} (simulado)`);
-            var modal = bootstrap.Modal.getInstance(document.getElementById('modalCrearMateria'));
-            modal.hide();
-            document.getElementById('formCrearMateria').reset();
-        });
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get("mensaje") === "creado") {
+            alert("✅ Examen creado exitosamente");
+        }
     </script>
 </body>
 </html>

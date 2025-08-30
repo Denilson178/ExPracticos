@@ -515,7 +515,7 @@ def crear_examen():
         conn.close()
 
         flash("Examen creado con éxito", "success")
-        return redirect(url_for('pantalla_maestro'))
+        return redirect(url_for('pantalla_maestro',mensaje="creado"))
 
     # GET: mostrar formulario
     conn = get_db_connection()
@@ -578,7 +578,7 @@ def perfil_maestro():
 
 
 
-# ===============================
+# =================================================
 # DASHBOARD ALUMNO
 @app.route("/pantalla_alumno")
 def pantalla_alumno():
@@ -610,6 +610,75 @@ def pantalla_alumno():
 
     return render_template("pantalla_alumno.html", alumno=alumno, materias=materias)
 
+# ==================== ruta inscripción con código
+@app.route("/inscribirse_materia", methods=["POST"])
+def inscribirse_materia():
+    if "id_usuario" not in session or session.get("rol") != "alumno":
+        return redirect(url_for("login"))
+
+    alumno_id = session["id_usuario"]
+    codigo = request.form.get("codigo")
+
+    db = get_db_connection()
+    cursor = db.cursor(dictionary=True)
+
+    # Buscar materia por código
+    cursor.execute("SELECT id_materia FROM Materias WHERE codigo = %s", (codigo,))
+    materia = cursor.fetchone()
+
+    if not materia:
+        cursor.close()
+        db.close()
+        return jsonify({"status": "error", "message": "El código ingresado no corresponde a ninguna materia."})
+
+    # Validar que no esté ya inscrito
+    cursor.execute("SELECT * FROM Inscripciones WHERE id_alumno = %s AND id_materia = %s", (alumno_id, materia["id_materia"]))
+    ya_inscrito = cursor.fetchone()
+    if ya_inscrito:
+        cursor.close()
+        db.close()
+        return jsonify({"status": "error", "message": "Ya estás inscrito en esta materia."})
+
+    # Insertar inscripción
+    cursor.execute("INSERT INTO Inscripciones (id_alumno, id_materia) VALUES (%s, %s)", (alumno_id, materia["id_materia"]))
+    db.commit()
+
+    cursor.close()
+    db.close()
+
+    return jsonify({"status": "success", "message": "Inscripción realizada correctamente."})
+
+# Ver detalles de la materia ALUMNO
+@app.route("/detalle_materia_alumno/<codigo>")
+def detalle_materia_alumno(codigo):
+    if "id_usuario" not in session or session.get("rol") != "alumno":
+        return redirect(url_for("login"))
+
+    db = get_db_connection()
+    cursor = db.cursor(dictionary=True)
+
+    cursor.execute("""
+        SELECT m.nombre, m.descripcion, u.nombre AS maestro_nombre, u.apellido AS maestro_apellido
+        FROM Materias m
+        JOIN Usuarios u ON u.id_usuario = m.id_maestro
+        WHERE m.codigo = %s
+    """, (codigo,))
+    materia = cursor.fetchone()
+
+    cursor.execute("""
+        SELECT titulo, fecha_aplicacion
+        FROM Examenes
+        WHERE id_materia = (SELECT id_materia FROM Materias WHERE codigo = %s)
+    """, (codigo,))
+    examenes = cursor.fetchall()
+
+    cursor.close()
+    db.close()
+
+    return jsonify({"materia": materia, "examenes": examenes})
+
+
+# ======================= Termina dashboard alumno
 
 # ===============================
 # RUTA LOGOUT
@@ -799,8 +868,6 @@ def calif_alumno():
         materias[materia].append(row)
 
     return render_template("calif_alumno.html", materias=materias)
-
-
 
 #ruta perfil del alumno
 @app.route('/perfil_alumno', methods=['GET','POST'])
