@@ -77,8 +77,12 @@
                             data-bs-toggle="modal"
                             data-bs-target="#modalEditor"
                             onclick="cargarEjercicio('{{ ej.id_ejercicio }}', '{{ ej.titulo }}', '{{ ej.descripcion }}')">
-                        Resolver ejercicio
+                        Texto
                     </button>
+                    <a class="btn btn-secondary" href="{{ url_for('editor_codigo', id_examen=examen['id_examen'], id_ejercicio=ej['id_ejercicio']) }}">                 
+                        Editor de código
+                    </a>
+                    
                 </div>
             </div>
             {% endfor %}

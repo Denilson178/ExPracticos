@@ -51,3 +51,23 @@ para actualizar en repositorio de github:
 git bash here en carpeta de proyecto, git add . , git commit "", git push -u origin main
 git log para revisar los commit
 para actualizar el repo: git status (checa los últimos cambios), git add ., git commit -m "", git push
+
+Hola! Hagamos algo simple hoy con nuestro proyecto, en nuestra pantalla de "presentar_examen.html" 
+nuestro alumno puede escribir texto, pero eso no es ejecutar ni compilar código, por lo tanto tengo 
+esta propuesta, hagamos que al momento de que el maestro esté creando los ejercicios tenga la opción
+ de elegir si el problema va a ser teórico (un txt como el que ya tenemos) o de código (con un editor de código)
+  para que pueda entregarlos de esas dos formas, y también necesito que el ejercicio de código tenga una forma de
+   correr el código en la misma aplicación, algo parecido a lo que hace la página de omegaUp, puedes ayudarme a 
+   hacer eso? Me gustaría que el front tuviera: El nombre del ejercicio, y un cronómetro arriba a la derecha que 
+   vaya contando lo que falta para que el examen termine (por default una hora), que el ejercicio tenga una descripción, 
+   entrada, salida esperada y  un ejemplo, y que debajo de ella exista un editor de código que simule un entorno como 
+   visual studio o vs code, que ya tenga terminal integrada debajo de él, un selectbox para cambiar el tamaño del texto 
+   del editor del código y un botón de "Ejecutar" para correr el código, y al final de la pantalla una tabla que se 
+   llenará cuando el usuario envíe el ejercicio, que registre y muestre al usuario la fecha y hora de envío, la 
+   calificación que sacó (100 si compiló con las salidas esperadas y 0 si no compiló), el resultado de ejecución 
+   (si compiló o no) y las salidas del usuario. Podrías hacer todo eso con bootstrap? Nuestra base de datos aún
+    no está preparada para guardar algunos datos de los que te estoy pidiendo pero eso lo solucionaremos más 
+    adelante con alter tables, te paso mi archivo presentar_examen.html para que lo uses como base para esto? 
+    Si es más fácil implementar el editor de código en otra pantalla y no en la misma hazlo de ser necesario,
+     y el diseño y estilo del editor de código lo dejo en tus manos, no tiene que ser igual al que hemos estado 
+     llevando en el proyecto, eso sí, me gustaría que fuera muy similar al vs code.

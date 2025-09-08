@@ -445,6 +445,7 @@ def ejercicios():
     )
 
 # Ruta para la pantalla de crear ejercicios
+# Ruta para la pantalla de crear ejercicios
 @app.route('/crear_ejercicio', methods=['GET', 'POST'])
 def crear_ejercicio():
     if 'id_usuario' not in session or session.get('rol') != 'maestro':
@@ -454,6 +455,10 @@ def crear_ejercicio():
         titulo = request.form['titulo']
         descripcion = request.form['descripcion']
         dificultad = request.form['dificultad']
+        lenguaje = request.form['lenguaje']
+        entrada = request.form.get('entrada')
+        salida_esperada = request.form.get('salida_esperada')
+        plantilla_codigo = request.form.get('plantilla_codigo')
         id_maestro = session['id_usuario']  # Tomamos el maestro desde la sesión
 
         conn = get_db_connection()
@@ -461,9 +466,10 @@ def crear_ejercicio():
 
         try:
             cursor.execute("""
-                INSERT INTO Ejercicios (titulo, descripcion, dificultad, id_maestro)
-                VALUES (%s, %s, %s, %s)
-            """, (titulo, descripcion, dificultad, id_maestro))
+                INSERT INTO Ejercicios 
+                (titulo, descripcion, dificultad, id_maestro, entrada, salida_esperada, plantilla_codigo, lenguaje)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """, (titulo, descripcion, dificultad, id_maestro, entrada, salida_esperada, plantilla_codigo, lenguaje))
             conn.commit()
             mensaje = f'Ejercicio "{titulo}" creado correctamente.'
         except Exception as e:
@@ -477,6 +483,7 @@ def crear_ejercicio():
 
     # Si es GET, solo mostramos el formulario
     return render_template('crear_ejercicio.html')
+
 
 #ruta crear examen
 @app.route('/crear_examen', methods=['GET', 'POST'])
@@ -745,7 +752,7 @@ def presentar_examen(id_examen):
     id_alumno = session["id_usuario"]
 
     conn = get_db_connection()
-    cursor = conn.cursor(dictionary=True)
+    cursor = conn.cursor(dictionary=True, buffered=True)
 
     # Verificar intentos existentes
     cursor.execute("""
@@ -755,7 +762,7 @@ def presentar_examen(id_examen):
     """, (id_examen, id_alumno))
     total_intentos = cursor.fetchone()["total"]
 
-    cursor.execute("SELECT limite_intentos, titulo, descripcion FROM Examenes WHERE id_examen=%s", (id_examen,))
+    cursor.execute("SELECT id_examen, limite_intentos, titulo, descripcion FROM Examenes WHERE id_examen=%s", (id_examen,))
     examen = cursor.fetchone()
     #prueba del no examen
     if not examen:
@@ -912,6 +919,132 @@ def perfil_alumno():
     cursor.close()
     conn.close()
     return render_template('perfil_alumno.html', alumno=alumno)
+
+# =========================
+# Ruta editor de código
+@app.route("/editor_codigo/<int:id_examen>/<int:id_ejercicio>")
+def editor_codigo(id_examen, id_ejercicio):
+    if "id_usuario" not in session:
+        return redirect(url_for("login"))
+
+    id_alumno = session["id_usuario"]
+
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True, buffered=True)
+
+    try:
+        # Obtener ejercicio
+        cursor.execute("""
+            SELECT *
+            FROM Ejercicios
+            WHERE id_ejercicio = %s
+        """, (id_ejercicio,))
+        ejercicio = cursor.fetchone()
+        if not ejercicio:
+            return "Ejercicio no encontrado", 404
+
+        # Verificar intento en curso
+        cursor.execute("""
+            SELECT * FROM Intentos_Examen
+            WHERE id_examen = %s AND id_alumno = %s AND estado = 'en_curso'
+        """, (id_examen, id_alumno))
+        intento = cursor.fetchone()
+
+        if not intento:
+            # Si no existe intento, crear uno
+            cursor.execute("""
+                INSERT INTO Intentos_Examen (id_examen, id_alumno, fecha_inicio)
+                VALUES (%s, %s, NOW())
+            """, (id_examen, id_alumno))
+            conn.commit()
+            intento_id = cursor.lastrowid
+        else:
+            intento_id = intento["id_intento"]
+
+        # Traer historial de envíos del alumno para este intento y ejercicio
+        cursor.execute("""
+            SELECT id_envio, fecha_envio AS fecha, calificacion, compilo, salida_usuario
+            FROM Envios_Codigo
+            WHERE id_intento = %s AND id_ejercicio = %s
+            ORDER BY fecha_envio DESC
+        """, (intento_id, id_ejercicio))
+        envios = cursor.fetchall()
+
+    except Exception as e:
+        conn.rollback()
+        return f"Error: {str(e)}", 500
+    finally:
+        cursor.close()
+        conn.close()
+
+    return render_template(
+        "editor_codigo.html",
+        ejercicio=ejercicio,
+        intento_id=intento_id,
+        id_examen=id_examen,  # lo mandamos para poder volver al examen
+        envios=envios
+    )
+
+
+
+@app.route("/guardar_envio_codigo", methods=["POST"])
+def guardar_envio_codigo():
+    data = request.get_json()
+
+    required_keys = ["id_intento", "id_ejercicio", "codigo_fuente", "salida_usuario", "compilo", "calificacion"]
+    if not all(k in data for k in required_keys):
+        return jsonify({"error": "Faltan datos"}), 400
+
+    id_intento = data["id_intento"]
+    id_ejercicio = data["id_ejercicio"]
+    codigo_fuente = data["codigo_fuente"]
+    salida_usuario = data["salida_usuario"]
+    compilo = data["compilo"]
+    calificacion = data["calificacion"]
+
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        # 1️⃣ Insertar en Envios_Codigo
+        cursor.execute("""
+            INSERT INTO Envios_Codigo
+            (id_intento, id_ejercicio, codigo_fuente, salida_usuario, compilo, calificacion)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (id_intento, id_ejercicio, codigo_fuente, salida_usuario, compilo, calificacion))
+
+        nuevo_id = cursor.lastrowid
+
+        # 2️⃣ Actualizar calificacion_final en Intentos_Examen si la nueva es mayor
+        cursor.execute("""
+            SELECT calificacion_final FROM Intentos_Examen
+            WHERE id_intento = %s
+        """, (id_intento,))
+        row = cursor.fetchone()
+        if row:
+            calif_actual = row[0] or 0
+            nueva_calif = max(calif_actual, calificacion)
+            cursor.execute("""
+                UPDATE Intentos_Examen
+                SET calificacion_final = %s
+                WHERE id_intento = %s
+            """, (nueva_calif, id_intento))
+
+        cursor.execute("""
+            SELECT id_envio, fecha_envio, calificacion, compilo, salida_usuario
+            FROM Envios_Codigo
+            WHERE id_envio = %s
+        """, (nuevo_id,))
+        nuevo_envio = cursor.fetchone()
+
+        conn.commit()
+        cursor.close()
+        conn.close()
+        return jsonify(nuevo_envio), 200
+
+    except Exception as e:
+        print("Error:", e)
+        return jsonify({"error": "No se pudo guardar el envío"}), 400
 
 
 if __name__ == "__main__":

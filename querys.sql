@@ -46,6 +46,10 @@ CREATE TABLE Ejercicios (
     dificultad ENUM('facil', 'medio', 'dificil') DEFAULT 'medio',
     id_maestro INT NOT NULL,
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    lenguaje VARCHAR(20) NOT NULL DEFAULT 'python',
+    entrada TEXT NULL,
+    salida_esperada TEXT NULL,
+    plantilla_codigo TEXT NULL,
     FOREIGN KEY (id_maestro) REFERENCES Usuarios(id_usuario)
 );
 
@@ -103,3 +107,27 @@ CREATE TABLE Respuestas (
     FOREIGN KEY (id_intento) REFERENCES Intentos_Examen(id_intento),
     FOREIGN KEY (id_ejercicio) REFERENCES Ejercicios(id_ejercicio)
 );
+
+-- NUEVA TABLA CREADA
+CREATE TABLE Envios_Codigo (
+    id_envio INT AUTO_INCREMENT PRIMARY KEY,
+    id_intento INT NOT NULL,
+    id_ejercicio INT NOT NULL,
+    codigo_fuente TEXT NOT NULL,
+    salida_usuario TEXT,
+    compilo BOOLEAN NOT NULL,
+    calificacion INT NOT NULL,
+    fecha_envio TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_intento) REFERENCES Intentos_Examen(id_intento),
+    FOREIGN KEY (id_ejercicio) REFERENCES Ejercicios(id_ejercicio)
+);
+
+ALTER TABLE Ejercicios
+  ADD COLUMN lenguaje VARCHAR(20) NOT NULL DEFAULT 'python',
+  ADD COLUMN entrada TEXT NULL,
+  ADD COLUMN salida_esperada TEXT NULL,
+  ADD COLUMN plantilla_codigo TEXT NULL;
+
+ALTER TABLE Examenes
+ADD COLUMN hora_inicio TIME NULL, -- Añadido con alter table
+ADD COLUMN tiempo_limite INT NULL, -- Añadido con alter table

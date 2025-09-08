@@ -60,6 +60,33 @@
                         <option value="dificil">Difícil</option>
                     </select>
                 </div>
+                <div class="mb-3">
+                    <label for="lenguajeEjercicio" class="form-label">Lenguaje</label>
+                    <select class="form-select" id="lenguajeEjercicio" name="lenguaje" required>
+                        <option value="python" selected>Python</option>
+                        <option value="csharp">C#</option>
+                        <option value="cpp">C++</option>
+                        <option value="java">Java</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="php">PHP</option>
+                    </select>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="entradaEjercicio" class="form-label">Entrada (ejemplo)</label>
+                    <textarea class="form-control" id="entradaEjercicio" name="entrada" rows="2"></textarea>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="salidaEjercicio" class="form-label">Salida esperada</label>
+                    <textarea class="form-control" id="salidaEjercicio" name="salida_esperada" rows="2"></textarea>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="plantillaCodigo" class="form-label">Plantilla de código</label>
+                    <textarea class="form-control" id="plantillaCodigo" name="plantilla_codigo" rows="4"></textarea>
+                </div>
+                
 
                 <div class="btn-group-custom">
                     <button type="submit" class="btn btn-success">Crear</button>

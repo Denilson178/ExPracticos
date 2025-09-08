@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sandbox de Ejercicios — Tipo omegaUp</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- CodeMirror 5 (modo Python + tema) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+
+  <!-- Pyodide (Python en el navegador) -->
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js"></script>
+
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji"; }
+    .vscode-card { border-radius: 1rem; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+    .CodeMirror { height: 360px; border-radius: .75rem; border: 1px solid rgba(255,255,255,.08); }
+    .terminal {
+      background: #0e0f12;
+      color: #e6e6e6;
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: .75rem;
+      padding: .75rem 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: .95rem;
+      height: 180px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+    .badge-pill { border-radius: 999px; }
+    .countdown {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      letter-spacing: .5px;
+    }
+    .status-dot {
+      width: .6rem; height: .6rem; border-radius: 50%; display: inline-block; margin-right: .4rem;
+    }
+    .cm-s-dracula .CodeMirror-gutters { border-right: 1px solid rgba(255,255,255,.08); }
+  </style>
+</head>
+<body>
+  <div class="container py-4">
+    <div class="d-flex justify-content-between align-items-start mb-3">
+      <div>
+        <h1 class="h3 mb-1">{{ ejercicio['titulo'] }}</h1>
+        <p class="text-secondary mb-0">{{ ejercicio['descripcion'] }}</p>
+      </div>
+      <div class="text-end">
+        <div class="small text-secondary">Tiempo restante</div>
+        <div id="countdown" class="countdown h4 mb-0">01:00:00</div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-12 col-lg-5">
+        <div class="card vscode-card">
+          <div class="card-body">
+            <h2 class="h5 mb-3">Descripción</h2>
+            <p>{{ ejercicio['descripcion'] }}</p>
+
+            {% if ejercicio['entrada'] %}
+            <div class="mb-3">
+              <span class="badge text-bg-info-subtle border border-info-subtle">Entrada</span>
+              <pre class="mt-2 mb-0">{{ ejercicio['entrada'] }}</pre>
+            </div>
+            {% endif %}
+
+            {% if ejercicio['salida_esperada'] %}
+            <div class="mb-3">
+              <span class="badge text-bg-success-subtle border border-success-subtle">Salida esperada</span>
+              <pre class="mt-2 mb-0">{{ ejercicio['salida_esperada'] }}</pre>
+            </div>
+            {% endif %}
+
+            {% if ejercicio['plantilla_codigo'] %}
+            <div class="mb-3">
+              <span class="badge text-bg-secondary-subtle border border-secondary-subtle">Plantilla</span>
+              <pre class="mt-2 mb-0">{{ ejercicio['plantilla_codigo'] }}</pre>
+            </div>
+            {% endif %}
+
+            <div class="mb-3">
+              <label for="problemInput" class="form-label">Entrada a usar en la ejecución</label>
+              <textarea class="form-control" id="problemInput" rows="3">{{ ejercicio['entrada'] or '' }}</textarea>
+            </div>
+
+            <div class="mb-3">
+              <label for="expectedOutput" class="form-label">Salida esperada para calificar</label>
+              <textarea class="form-control" id="expectedOutput" rows="2">{{ ejercicio['salida_esperada'] or '' }}</textarea>
+              <div class="form-text">La calificación será 100 solo si la ejecución no falla y coincide exactamente (ignorando espacios finales) con esta salida.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-7">
+        <div class="card vscode-card">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h2 class="h5 mb-0">Editor de Código ({{ ejercicio['lenguaje']|capitalize }})</h2>
+              <div class="d-flex align-items-center gap-2">
+                <label class="form-label mb-0 small">Tamaño:</label>
+                <select id="fontSize" class="form-select form-select-sm" style="width: 120px;">
+                  <option value="12px">12 px</option>
+                  <option value="14px" selected>14 px</option>
+                  <option value="16px">16 px</option>
+                  <option value="18px">18 px</option>
+                  <option value="20px">20 px</option>
+                </select>
+              </div>
+            </div>
+
+            <textarea id="code" style="display:none;">{{ ejercicio['plantilla_codigo'] or '' }}</textarea>
+            <div id="editor"></div>
+
+            <div class="d-flex gap-2 mt-3">
+              <button id="runBtn" class="btn btn-primary">
+                <span class="status-dot" style="background:#22c55e;"></span>Ejecutar
+              </button>
+              <button id="submitBtn" class="btn btn-success">
+                <span class="status-dot" style="background:#22c55e;"></span>Enviar
+              </button>
+              <button id="clearTermBtn" class="btn btn-outline-secondary">Limpiar terminal</button>
+            </div>
+
+            <div class="mt-3">
+              <div class="d-flex justify-content-between">
+                <label class="form-label mb-1">Terminal</label>
+                <span id="execStatus" class="badge rounded-pill text-bg-secondary">Listo</span>
+              </div>
+              <div id="terminal" class="terminal"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card vscode-card mt-4">
+      <div class="card-body">
+        <h2 class="h5 mb-3">Historial de envíos</h2>
+        <div class="table-responsive">
+          <table class="table table-dark table-striped table-hover align-middle mb-0" id="submissionsTable">
+            <thead>
+              <tr>
+                <th>Fecha y hora</th>
+                <th>Calificación</th>
+                <th>Resultado</th>
+                <th>Salida del usuario</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for envio in envios %}
+              <tr>
+                <td>{{ envio['fecha'] }}</td>
+                <td>{{ envio['calificacion'] }}</td>
+                <td>{{ "✔" if envio['compilo'] else "✖" }}</td>
+                <td><pre>{{ envio['salida_usuario'] }}</pre></td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="4" class="text-center">No hay envíos registrados</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    {% if envios|length > 0 %}
+    <a id="exitBtn" href="{{ url_for('presentar_examen', id_examen=id_examen) }}" class="btn btn-outline-danger mt-3">
+      Salir del editor
+    </a>
+    {% endif %}    
+  
+  </div>
+    <footer class="text-center text-secondary mt-4 small">
+      CodyPracti — Todos los envíos se registran en la base de datos.
+    </footer>
+  </div>
+
+  <script>
+    // ====== Lenguaje dinámico ======
+    const language = "{{ ejercicio['lenguaje'] }}";
+    let mode = "python";
+    switch(language){
+      case "python": mode = "python"; break;
+      case "csharp": mode = "text/x-csharp"; break;
+      case "cpp": mode = "text/x-c++src"; break;
+      case "java": mode = "text/x-java"; break;
+      case "javascript": mode = "javascript"; break;
+      case "php": mode = "application/x-httpd-php"; break;
+    }
+
+    let cm;
+    function initEditor() {
+      const ta = document.getElementById('code');
+      cm = CodeMirror(document.getElementById('editor'), {
+        value: ta.value,
+        mode: mode,
+        theme: "dracula",
+        lineNumbers: true,
+        indentUnit: 4,
+        tabSize: 4,
+        indentWithTabs: false,
+        autofocus: true,
+        lineWrapping: false,
+      });
+      setEditorFontSize(document.getElementById('fontSize').value);
+    }
+    function setEditorFontSize(size) {
+      const cmEl = document.querySelector('.CodeMirror');
+      cmEl.style.fontSize = size;
+      cm.refresh();
+    }
+    document.getElementById('fontSize').addEventListener('change', (e) => {
+      setEditorFontSize(e.target.value);
+    });
+
+    // ====== Countdown ======
+    const countdownEl = document.getElementById('countdown');
+    const runBtn = document.getElementById('runBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    let remaining = 60*60; // 1h
+    function formatHMS(s){ const h=String(Math.floor(s/3600)).padStart(2,'0'); const m=String(Math.floor((s%3600)/60)).padStart(2,'0'); const sec=String(s%60).padStart(2,'0'); return `${h}:${m}:${sec}`; }
+    countdownEl.textContent = formatHMS(remaining);
+    const timer = setInterval(()=>{
+      remaining--;
+      if(remaining<=0){
+        clearInterval(timer);
+        countdownEl.textContent="00:00:00";
+        runBtn.disabled=true;
+        submitBtn.disabled=true;
+        document.getElementById('execStatus').className="badge rounded-pill text-bg-danger";
+        document.getElementById('execStatus').textContent="Tiempo agotado";
+      }else countdownEl.textContent=formatHMS(remaining);
+    },1000);
+
+    // ====== Terminal / Pyodide ======
+    const term = document.getElementById('terminal');
+    function termWrite(text){ term.textContent += text; term.scrollTop = term.scrollHeight; }
+    function termWriteln(line=""){ termWrite(line+"\n"); }
+    document.getElementById('clearTermBtn').addEventListener('click', ()=>{ term.textContent=""; });
+
+    let pyodideReady=false, pyodide, lastRun={success:false,userOutput:"",expected:"",grade:0,errorMessage:""};
+    async function loadPyodideAndPackages(){ document.getElementById('execStatus').textContent="Cargando runtime de Python…"; pyodide=await loadPyodide(); pyodideReady=true; document.getElementById('execStatus').textContent="Listo"; }
+
+    async function runCode(){
+      if(!pyodideReady) await loadPyodideAndPackages();
+      termWriteln("▶ Ejecutando…");
+      document.getElementById('execStatus').className="badge rounded-pill text-bg-warning";
+      document.getElementById('execStatus').textContent="Ejecutando…";
+
+      const code=cm.getValue();
+      const inputData=document.getElementById('problemInput').value;
+      let captured="", capturedErr="", idx=0;
+      pyodide.setStdout({batched:(s)=>{captured+=s;termWrite(s);}});
+      pyodide.setStderr({batched:(s)=>{capturedErr+=s;termWrite(s);}});
+      const lines=inputData.replace(/\r\n/g,"\n").split("\n");
+      pyodide.setStdin({readline:()=> idx<lines.length?lines[idx++]+"\n":"" });
+
+      try{
+        await pyodide.runPythonAsync(code);
+        lastRun.success=(capturedErr.trim()==="");
+        lastRun.userOutput=captured;
+        lastRun.errorMessage=capturedErr;
+        document.getElementById('execStatus').className="badge rounded-pill text-bg-success";
+        document.getElementById('execStatus').textContent="Completado";
+        termWriteln("✔ Finalizado");
+      }catch(err){
+        lastRun.success=false;
+        lastRun.userOutput=captured;
+        lastRun.errorMessage=String(err);
+        document.getElementById('execStatus').className="badge rounded-pill text-bg-danger";
+        document.getElementById('execStatus').textContent="Error de ejecución";
+        termWriteln("\n✖ Error:\n"+err+"\n");
+      }
+    }
+
+    async function submitSolution(){
+      const expected=document.getElementById('expectedOutput').value.trim();
+      const userOut=(lastRun.userOutput||"").trim();
+      const compiledOk=lastRun.success && !lastRun.errorMessage;
+      const grade=(compiledOk && userOut===expected)?100:0;
+
+      const payload={
+        id_intento: {{ intento_id }},
+        id_ejercicio: {{ ejercicio['id_ejercicio'] }},
+        codigo_fuente: cm.getValue(),
+        salida_usuario: userOut,
+        compilo: compiledOk,
+        calificacion: grade
+      };
+
+      const resp=await fetch("/guardar_envio_codigo",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(payload)
+      });
+
+      if(resp.ok){
+        const data = await resp.json();
+        const envio = data.envio || data; // dependiendo de cómo devuelvas el JSON
+        alert("¡Envío guardado en la BD!");
+
+        // Insertar en la tabla de historial
+        const table = document.querySelector("#submissionsTable tbody");
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${envio.fecha_envio}</td>
+          <td>${envio.calificacion}</td>
+          <td>${envio.compilo ? "✔" : "✖"}</td>
+          <td><pre>${envio.salida_usuario || ""}</pre></td>
+        `;
+        table.prepend(row);
+
+        // Si no estaba, mostrar botón de salir
+        let exitBtn = document.querySelector("#exitBtn");
+        if(!exitBtn){
+          exitBtn = document.createElement("a");
+          exitBtn.id = "exitBtn";
+          exitBtn.href = "{{ url_for('presentar_examen', id_examen=id_examen) }}";
+          exitBtn.className = "btn btn-outline-danger mt-3";
+          exitBtn.textContent = "Salir del editor";
+          document.querySelector(".container").appendChild(exitBtn);
+        }
+      } else {
+        alert("Error al guardar envío.");      
+      }
+    }  
+
+    runBtn.addEventListener('click', ()=>{ if(remaining<=0)return; runCode(); });
+    submitBtn.addEventListener('click', ()=>{ if(remaining<=0)return; submitSolution(); });
+
+    initEditor();
+  </script>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
