@@ -71,3 +71,19 @@ esta propuesta, hagamos que al momento de que el maestro esté creando los ejerc
     Si es más fácil implementar el editor de código en otra pantalla y no en la misma hazlo de ser necesario,
      y el diseño y estilo del editor de código lo dejo en tus manos, no tiene que ser igual al que hemos estado 
      llevando en el proyecto, eso sí, me gustaría que fuera muy similar al vs code.
+
+Sumatoria de dos numeros enteros
+# Lee dos números y muestra su suma
+a = int(input())
+b = int(input())
+
+# tu código aquí
+
+Numero impar o para# Lee un número entero
+n = int(input())
+
+# Determinar si es par o impar
+if n % 2 == 0:
+    print("par")
+else:
+    print("impar")

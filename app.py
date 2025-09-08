@@ -1,7 +1,7 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
 import mysql.connector, random
 from werkzeug.security import generate_password_hash, check_password_hash
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 app = Flask(__name__)
@@ -942,6 +942,10 @@ def editor_codigo(id_examen, id_ejercicio):
         ejercicio = cursor.fetchone()
         if not ejercicio:
             return "Ejercicio no encontrado", 404
+        
+        # Obtener examen (solo límite de intentos)
+        cursor.execute("SELECT limite_intentos FROM Examenes WHERE id_examen=%s", (id_examen,))
+        examen = cursor.fetchone()
 
         # Verificar intento en curso
         cursor.execute("""
@@ -967,8 +971,46 @@ def editor_codigo(id_examen, id_ejercicio):
             FROM Envios_Codigo
             WHERE id_intento = %s AND id_ejercicio = %s
             ORDER BY fecha_envio DESC
-        """, (intento_id, id_ejercicio))
+        """, (intento_id, id_ejercicio)) 
         envios = cursor.fetchall()
+
+            # Contar envíos realizados por este alumno en este ejercicio
+        cursor.execute("""
+            SELECT COUNT(*) AS usados
+            FROM Envios_Codigo
+            WHERE id_intento=%s AND id_ejercicio=%s
+        """, (intento_id, id_ejercicio))
+        usados = cursor.fetchone()["usados"]
+
+        # Plantilla por defecto si no hay
+        if not ejercicio.get("plantilla_codigo"):
+            default_templates = {
+                "python": "# escribe tu solución\n",
+                "javascript": "// escribe tu solución\n",
+                "java": "// escribe tu solución\n",
+                "csharp": "// escribe tu solución\n",
+                "cpp": "// escribe tu solución\n",
+                "php": "<?php\n// escribe tu solución\n?>"
+            }
+            ejercicio["plantilla_codigo"] = default_templates.get(ejercicio.get("lenguaje","python"), "")
+
+
+        cursor.execute("""
+            SELECT id_examen, titulo, descripcion, fecha_aplicacion, hora_inicio, tiempo_limite, limite_intentos
+            FROM Examenes
+            WHERE id_examen = %s
+        """, (id_examen,))
+        examen = cursor.fetchone()
+        if not examen: return "Examen no encontrado" , 404
+        #Calculo del tiempo restante
+        if examen['hora_inicio'] is None or examen['tiempo_limite'] is None:
+            remaining = 0  # o algún valor por defecto
+        else:
+            # hora_inicio viene como timedelta desde MySQL, sumarlo a la fecha
+            hora_inicio = datetime.combine(examen['fecha_aplicacion'], datetime.min.time()) + examen['hora_inicio']
+            fin = hora_inicio + timedelta(minutes=examen['tiempo_limite'])
+            ahora = datetime.now()
+            remaining = max(0, int((fin - ahora).total_seconds()))  # en segundos
 
     except Exception as e:
         conn.rollback()
@@ -982,7 +1024,10 @@ def editor_codigo(id_examen, id_ejercicio):
         ejercicio=ejercicio,
         intento_id=intento_id,
         id_examen=id_examen,  # lo mandamos para poder volver al examen
-        envios=envios
+        limite_intentos=examen["limite_intentos"],
+        envios=envios,
+        usados=usados,
+        remaining=remaining
     )
 
 
