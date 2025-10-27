@@ -90,8 +90,37 @@
                 </div>
 
                 {% if a.presento %}
-                  <div class="codigo-box">{{ a.codigo }}</div>
+                  <!-- Historial de envíos en editor de código -->
+                  <h5 class="mt-3">Historial de envíos de código</h5>
+                  {% if a.envios_codigo %}
+                    <div class="accordion" id="accordionEnvios{{ a.id_usuario }}">
+                      {% for envio in a.envios_codigo %}
+                        <div class="accordion-item mb-2">
+                          <h2 class="accordion-header" id="heading{{ envio.id_envio }}">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" 
+                                    data-bs-target="#collapse{{ envio.id_envio }}" aria-expanded="false">
+                              Ejercicio: {{ envio.ejercicio_titulo }} - Envío ({{ envio.fecha_envio }})
+                            </button>
+                          </h2>
+                          <div id="collapse{{ envio.id_envio }}" class="accordion-collapse collapse" 
+                              aria-labelledby="heading{{ envio.id_envio }}" data-bs-parent="#accordionEnvios{{ a.id_usuario }}">
+                            <div class="accordion-body">
+                              <p><strong>Compiló:</strong> {{ 'Sí' if envio.compilo else 'No' }}</p>
+                              <p><strong>Calificación:</strong> {{ envio.calificacion }}</p>
+                              <p><strong>Salida:</strong></p>
+                              <pre>{{ envio.salida_usuario }}</pre>
+                              <p><strong>Código enviado:</strong></p>
+                              <pre><code>{{ envio.codigo_fuente }}</code></pre>
+                            </div>
+                          </div>
+                        </div>
+                      {% endfor %}
+                    </div>
+                  {% else %}
+                    <p class="text-muted">No hay envíos de código registrados.</p>
+                  {% endif %}
 
+                  <!-- Formulario para actualizar calificación -->
                   <form class="mt-2 row g-2 align-items-center" method="POST"
                         action="{{ url_for('ver_examen_calif', materia_id=materia_id, examen_id=examen.id_examen) }}">
                       <input type="hidden" name="intento_id" value="{{ a.intento_id }}">

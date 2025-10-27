@@ -46,6 +46,7 @@ merlin@gmail.com
 pass123
 
 código de materia de merlín: MAT2588
+materia de merín 2: MAT7952
 
 para actualizar en repositorio de github:
 git bash here en carpeta de proyecto, git add . , git commit "", git push -u origin main
@@ -72,14 +73,18 @@ esta propuesta, hagamos que al momento de que el maestro esté creando los ejerc
      y el diseño y estilo del editor de código lo dejo en tus manos, no tiene que ser igual al que hemos estado 
      llevando en el proyecto, eso sí, me gustaría que fuera muy similar al vs code.
 
-Sumatoria de dos numeros enteros
+
+#Ejercicios guardados en la bd
+#PYTHON
+Ejercicio 1: Sumatoria de dos numeros enteros
 # Lee dos números y muestra su suma
 a = int(input())
 b = int(input())
 
 # tu código aquí
 
-Numero impar o para# Lee un número entero
+Ejercicio 2: Numero impar o par
+# Lee un número entero
 n = int(input())
 
 # Determinar si es par o impar
@@ -87,3 +92,30 @@ if n % 2 == 0:
     print("par")
 else:
     print("impar")
+
+Ejercicio 3: Números pares
+#Devuelve los números pares debajo de n
+n = int(input())
+for i in range (2, n + 1, 2):
+    print(i, end="")
+
+Ejercicio 4: Factorial
+#Recibe un entero y calcula su Factorial
+n = int(input())
+factorial = 1
+for i in range(1, n + 1):
+    factorial *= i
+print(factorial)
+
+#JAVASCRIPT
+Ejercicio 1: Leer la entrada de un número y devolver el doble del valor
+// Leer de la entrada estándar (stdin)
+const fs = require("fs");
+const input = fs.readFileSync(0, "utf8").trim();
+
+// Convertir a número
+const n = parseInt(input);
+
+// Imprimir el doble
+console.log(n * 2);
+

@@ -1,5 +1,5 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, abort
-import mysql.connector, random
+import mysql.connector, random, subprocess, tempfile, os
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -290,7 +290,7 @@ def ver_examen_calif(materia_id, examen_id):
         cursor.close(); conn.close()
         abort(404)
 
-    # POST: actualizar calificación del intento (por alumno)
+    # POST: actualizar calificación manual
     if request.method == "POST":
         intento_id = request.form.get("intento_id")
         nueva_calif_raw = request.form.get("nueva_calificacion")
@@ -309,15 +309,13 @@ def ver_examen_calif(materia_id, examen_id):
             flash("La calificación debe estar entre 0 y 100.", "danger")
             return redirect(url_for("ver_examen_calif", materia_id=materia_id, examen_id=examen_id))
 
-        # Seguridad: asegúrate que el intento pertenece a ese examen
         cursor.execute("""
             SELECT ie.id_intento
             FROM Intentos_Examen ie
             JOIN Examenes e ON e.id_examen = ie.id_examen
             WHERE ie.id_intento = %s AND ie.id_examen = %s AND e.id_maestro = %s
         """, (intento_id, examen_id, maestro_id))
-        ok = cursor.fetchone()
-        if not ok:
+        if not cursor.fetchone():
             flash("No se encontró el intento a actualizar.", "danger")
             return redirect(url_for("ver_examen_calif", materia_id=materia_id, examen_id=examen_id))
 
@@ -330,7 +328,7 @@ def ver_examen_calif(materia_id, examen_id):
         flash("Calificación actualizada ✅", "success")
         return redirect(url_for("ver_examen_calif", materia_id=materia_id, examen_id=examen_id))
 
-    # GET: lista de alumnos inscritos y su último intento (si existe)
+    # GET: lista de alumnos inscritos y su último intento
     cursor.execute("""
         SELECT u.id_usuario, u.nombre, u.apellido, u.email,
                ie.id_intento, ie.calificacion_final, ie.estado
@@ -352,40 +350,69 @@ def ver_examen_calif(materia_id, examen_id):
     """, (examen_id, examen_id, materia_id))
     alumnos_rows = cursor.fetchall()
 
-    # Códigos por intento (concatenar por ejercicio)
-    intento_ids = [r["id_intento"] for r in alumnos_rows if r["id_intento"]]
-    codigos_por_intento = {}
-    if intento_ids:
-        placeholders = ",".join(["%s"] * len(intento_ids))
-        cursor.execute(f"""
-            SELECT r.id_intento, e.titulo, r.codigo_entregado
-            FROM Respuestas r
-            JOIN Ejercicios e ON e.id_ejercicio = r.id_ejercicio
-            WHERE r.id_intento IN ({placeholders})
-            ORDER BY e.titulo
-        """, intento_ids)
-        for row in cursor.fetchall():
-            codigos_por_intento.setdefault(row["id_intento"], []).append(row)
+    if not alumnos_rows:
+        cursor.close(); conn.close()
+        return render_template("ver_examen_calif.html",
+                               examen=examen,
+                               materia_id=materia_id,
+                               alumnos=[])
 
-    # Armar estructura para la vista
+    alumno_ids = [r["id_usuario"] for r in alumnos_rows]
+
+    # Traer total de ejercicios del examen
+    cursor.execute("SELECT COUNT(*) AS total FROM Examen_Ejercicio WHERE id_examen=%s", (examen_id,))
+    total_ejercicios = cursor.fetchone()["total"]
+
+    # Envios de código por alumno
+    envios_por_alumno = {}
+    if alumno_ids:
+        placeholders_al = ",".join(["%s"] * len(alumno_ids))
+        params = [examen_id] + alumno_ids
+        cursor.execute(f"""
+            SELECT ie.id_alumno,
+                   ec.id_envio, ec.id_intento, ec.id_ejercicio, ej.titulo AS ejercicio_titulo,
+                   ec.codigo_fuente, ec.salida_usuario, ec.compilo, ec.calificacion, ec.fecha_envio
+            FROM Envios_Codigo ec
+            JOIN Intentos_Examen ie ON ec.id_intento = ie.id_intento
+            JOIN Ejercicios ej ON ec.id_ejercicio = ej.id_ejercicio
+            WHERE ie.id_examen = %s AND ie.id_alumno IN ({placeholders_al})
+            ORDER BY ie.id_alumno, ec.id_ejercicio, ec.fecha_envio DESC
+        """, params)
+
+        for row in cursor.fetchall():
+            envios_por_alumno.setdefault(row["id_alumno"], []).append(row)
+
+    # Armar lista de alumnos y calcular calificación automática
     alumnos = []
     for r in alumnos_rows:
         nombre_completo = f"{r['nombre']} {r['apellido']}".strip()
-        codigo_txt = ""
-        if r["id_intento"]:
-            piezas = codigos_por_intento.get(r["id_intento"], [])
-            if piezas:
-                codigo_txt = "\n\n".join([f"# {p['titulo']}\n{p['codigo_entregado']}" for p in piezas])
-            else:
-                codigo_txt = "(Sin envíos de código)"
+        envios_codigo = envios_por_alumno.get(r["id_usuario"], [])
+
+        ejercicios_correctos = set()
+        for envio in envios_codigo:
+            if envio["compilo"] and envio["calificacion"] == 100:
+                ejercicios_correctos.add(envio["id_ejercicio"])
+
+        calif_auto = None
+        if total_ejercicios > 0 and r["id_intento"]:
+            calif_auto = round((len(ejercicios_correctos) / total_ejercicios) * 100, 2)
+
+            # Guardar siempre la calificación automática
+            cursor.execute("""
+                UPDATE Intentos_Examen
+                SET calificacion_final=%s
+                WHERE id_intento=%s
+            """, (calif_auto, r["id_intento"]))
+            conn.commit()
+
         alumnos.append({
             "id_usuario": r["id_usuario"],
             "nombre": nombre_completo,
             "email": r["email"],
             "presento": bool(r["id_intento"]),
-            "calificacion": r["calificacion_final"],
+            "calificacion": calif_auto,
             "intento_id": r["id_intento"],
-            "codigo": codigo_txt
+            "envios_codigo": envios_codigo
         })
 
     cursor.close(); conn.close()
@@ -397,6 +424,8 @@ def ver_examen_calif(materia_id, examen_id):
     )
 
 
+
+# ===================
 
 
 
@@ -444,7 +473,7 @@ def ejercicios():
         nombre_maestro=nombre_maestro
     )
 
-# Ruta para la pantalla de crear ejercicios
+# Ruta para la pantalla de crear ejer
 # Ruta para la pantalla de crear ejercicios
 @app.route('/crear_ejercicio', methods=['GET', 'POST'])
 def crear_ejercicio():
@@ -708,15 +737,23 @@ def examenes_alumno():
     cursor = conn.cursor(dictionary=True)
 
     query = """
-        SELECT m.id_materia, m.nombre AS materia_nombre, m.codigo, 
-               e.id_examen, e.titulo, e.fecha_aplicacion,
-               CASE 
-                   WHEN e.fecha_aplicacion >= CURDATE() THEN 'Activo'
-                   ELSE 'Inactivo'
-               END AS estado
+        SELECT 
+            m.id_materia, 
+            m.nombre AS materia_nombre, 
+            m.codigo, 
+            e.id_examen, 
+            e.titulo, 
+            e.fecha_aplicacion,
+            CASE 
+                WHEN e.fecha_aplicacion >= CURDATE() THEN 'Activo'
+                ELSE 'Inactivo'
+            END AS estado_examen,
+            COALESCE(ie.estado, 'no_intentado') AS estado_intento
         FROM Inscripciones i
         JOIN Materias m ON i.id_materia = m.id_materia
         JOIN Examenes e ON m.id_materia = e.id_materia
+        LEFT JOIN Intentos_Examen ie 
+            ON ie.id_examen = e.id_examen AND ie.id_alumno = i.id_alumno
         WHERE i.id_alumno = %s
         ORDER BY m.nombre, e.fecha_aplicacion
     """
@@ -750,7 +787,6 @@ def presentar_examen(id_examen):
         return redirect(url_for("login"))
 
     id_alumno = session["id_usuario"]
-
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True, buffered=True)
 
@@ -764,7 +800,6 @@ def presentar_examen(id_examen):
 
     cursor.execute("SELECT id_examen, limite_intentos, titulo, descripcion FROM Examenes WHERE id_examen=%s", (id_examen,))
     examen = cursor.fetchone()
-    #prueba del no examen
     if not examen:
         return "Examen no encontrado", 404
 
@@ -779,15 +814,29 @@ def presentar_examen(id_examen):
     """, (id_examen, id_alumno))
     intento = cursor.fetchone()
 
-    if not intento:
-        cursor.execute("""
-            INSERT INTO Intentos_Examen (id_examen, id_alumno) 
-            VALUES (%s, %s)
-        """, (id_examen, id_alumno))
+    cursor.execute("""
+        SELECT * FROM Intentos_Examen 
+        WHERE id_examen=%s AND id_alumno=%s
+        ORDER BY fecha_inicio DESC
+        LIMIT 1
+    """, (id_examen, id_alumno))
+    intento = cursor.fetchone()
+
+    # Verificar si ya fue finalizado
+    if intento and intento["estado"] == "terminado":
+        conn.close()
+        flash(f"Ya has finalizado este examen. Calificación: {intento.get('calificacion_final', 'N/A')}", "info")
+        return redirect(url_for("examenes_alumno"))
+
+    # Si no hay intento en curso, crear uno nuevo
+    if not intento or intento["estado"] != "en_curso":
+        cursor.execute("INSERT INTO Intentos_Examen (id_examen, id_alumno) VALUES (%s, %s)", (id_examen, id_alumno))
         conn.commit()
         intento_id = cursor.lastrowid
     else:
         intento_id = intento["id_intento"]
+
+
 
     # Traer ejercicios del examen
     cursor.execute("""
@@ -798,11 +847,11 @@ def presentar_examen(id_examen):
     """, (id_examen,))
     ejercicios = cursor.fetchall()
 
-    # Revisar qué ejercicios ya fueron respondidos
+    # Revisar qué ejercicios ya fueron respondidos en Envios_Codigo
     for ej in ejercicios:
         cursor.execute("""
             SELECT COUNT(*) as respondido
-            FROM Respuestas
+            FROM Envios_Codigo
             WHERE id_intento=%s AND id_ejercicio=%s
         """, (intento_id, ej["id_ejercicio"]))
         ej["respondido"] = cursor.fetchone()["respondido"] > 0
@@ -815,32 +864,65 @@ def presentar_examen(id_examen):
                            ejercicios=ejercicios,
                            intento_id=intento_id)
 
-# ----------------------
-# Guardar respuesta AJAX
-# ----------------------
-@app.route("/guardar_respuesta", methods=["POST"])
-def guardar_respuesta():
-    if "id_usuario" not in session:
-        return jsonify({"error": "No autorizado"}), 403
 
-    data = request.json
-    intento_id = data.get("intento_id")
-    ejercicio_id = data.get("ejercicio_id")
-    codigo = data.get("codigo")
+# ===========================
+#Ruta Finalizar examen
+# ===========================
+@app.route("/finalizar_examen/<int:id_intento>", methods=["POST"])
+def finalizar_examen(id_intento):
+    if "id_usuario" not in session or session.get("rol") != "alumno":
+        return jsonify({"ok": False, "mensaje": "No autorizado."}), 403
 
+    id_alumno = session["id_usuario"]
     conn = get_db_connection()
-    cursor = conn.cursor()
+    cursor = conn.cursor(dictionary=True)
+
+    # Verificar que el intento pertenece al alumno
+    cursor.execute("""
+        SELECT id_examen FROM Intentos_Examen
+        WHERE id_intento = %s AND id_alumno = %s
+    """, (id_intento, id_alumno))
+    intento = cursor.fetchone()
+
+    if not intento:
+        conn.close()
+        return jsonify({"ok": False, "mensaje": "Intento no válido."})
+
+    # Calcular calificación final
+    cursor.execute("""
+        SELECT COUNT(*) AS total FROM Envios_Codigo WHERE id_intento = %s
+    """, (id_intento,))
+    total = cursor.fetchone()["total"]
 
     cursor.execute("""
-        INSERT INTO Respuestas (id_intento, id_ejercicio, codigo_entregado) 
-        VALUES (%s, %s, %s)
-        ON DUPLICATE KEY UPDATE codigo_entregado=%s, fecha_envio=NOW()
-    """, (intento_id, ejercicio_id, codigo, codigo))
+        SELECT COUNT(*) AS correctos 
+        FROM Envios_Codigo 
+        WHERE id_intento = %s AND calificacion >= 70
+    """, (id_intento,))
+    correctos = cursor.fetchone()["correctos"]
+
+    calificacion_final = round((correctos / total) * 100, 2) if total > 0 else 0.0
+
+    # Actualizar intento
+    cursor.execute("""
+        UPDATE Intentos_Examen
+        SET calificacion_final = %s,
+            fecha_fin = NOW(),
+            estado = 'terminado'
+        WHERE id_intento = %s
+    """, (calificacion_final, id_intento))
 
     conn.commit()
     conn.close()
 
-    return jsonify({"mensaje": "Respuesta guardada con éxito"})
+    # ✅ Respuesta JSON esperada por tu JS
+    return jsonify({
+        "ok": True,
+        "mensaje": f"Examen enviado correctamente. Calificación final: {calificacion_final}"
+    })
+
+
+
 
 # ruta para calificaciones del alumno
 @app.route("/calificaciones_alumno")
@@ -1060,20 +1142,6 @@ def guardar_envio_codigo():
 
         nuevo_id = cursor.lastrowid
 
-        # 2️⃣ Actualizar calificacion_final en Intentos_Examen si la nueva es mayor
-        cursor.execute("""
-            SELECT calificacion_final FROM Intentos_Examen
-            WHERE id_intento = %s
-        """, (id_intento,))
-        row = cursor.fetchone()
-        if row:
-            calif_actual = row[0] or 0
-            nueva_calif = max(calif_actual, calificacion)
-            cursor.execute("""
-                UPDATE Intentos_Examen
-                SET calificacion_final = %s
-                WHERE id_intento = %s
-            """, (nueva_calif, id_intento))
 
         cursor.execute("""
             SELECT id_envio, fecha_envio, calificacion, compilo, salida_usuario
@@ -1090,6 +1158,150 @@ def guardar_envio_codigo():
     except Exception as e:
         print("Error:", e)
         return jsonify({"error": "No se pudo guardar el envío"}), 400
+
+# Ruta para lenguajes variables
+@app.route("/ejecutar_codigo", methods=["POST"])
+def ejecutar_codigo():
+    data = request.get_json()
+    codigo = data["codigo"]
+    lenguaje = data["lenguaje"]
+    entrada = data.get("entrada","")
+
+    import re
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        try:
+            if lenguaje == "python":
+                archivo = os.path.join(tmpdir, "main.py")
+                with open(archivo, "w") as f:
+                    f.write(codigo)
+                result = subprocess.run(
+                    ["python3", archivo],
+                    input=entrada,
+                    text=True,
+                    capture_output=True,
+                    timeout=10
+                )
+
+            elif lenguaje == "cpp":
+                archivo = os.path.join(tmpdir, "main.cpp")
+                with open(archivo, "w") as f:
+                    f.write(codigo)
+
+                # Compilar C++
+                compilacion = subprocess.run(
+                    ["g++", archivo, "-o", os.path.join(tmpdir, "main_cpp")],
+                    capture_output=True,
+                    text=True,
+                    timeout=10
+                )
+                if compilacion.returncode != 0:
+                    return jsonify({"stdout": "", "stderr": compilacion.stderr})
+
+                # Ejecutar C++
+                ejecucion = subprocess.run(
+                    [os.path.join(tmpdir, "main_cpp")],
+                    input=entrada,
+                    text=True,
+                    capture_output=True,
+                    timeout=10
+                )
+                result = ejecucion
+
+            elif lenguaje == "java":
+                archivo = os.path.join(tmpdir, "Main.java")
+                with open(archivo, "w") as f:
+                    f.write(codigo)
+
+                # Detectar nombre de la clase pública
+                match = re.search(r'public\s+class\s+(\w+)', codigo)
+                class_name = match.group(1) if match else "Main"
+
+                if not match:
+                    return jsonify({
+                        "stdout": "",
+                        "stderr": "Error: No se encontró una clase pública. Usa 'public class Main'."
+                    })
+
+                # Compilar Java
+                compile_proc = subprocess.run(
+                    ["javac", archivo],
+                    capture_output=True,
+                    text=True,
+                    timeout=10
+                )
+                if compile_proc.returncode != 0:
+                    return jsonify({"stdout": "", "stderr": compile_proc.stderr})
+
+                # Ejecutar Java
+                result = subprocess.run(
+                    ["java", "-cp", tmpdir, class_name],
+                    input=entrada,
+                    text=True,
+                    capture_output=True,
+                    timeout=10
+                )
+
+            elif lenguaje == "csharp":
+                archivo = os.path.join(tmpdir, "Program.cs")
+                with open(archivo, "w") as f:
+                    f.write(codigo)
+                exe = os.path.join(tmpdir, "program.exe")
+
+                compilacion = subprocess.run(
+                    ["mcs", "-out:"+exe, archivo],
+                    capture_output=True,
+                    text=True,
+                    timeout=10
+                )
+                if compilacion.returncode != 0:
+                    return jsonify({"stdout": "", "stderr": compilacion.stderr})
+
+                result = subprocess.run(
+                    [exe],
+                    input=entrada,
+                    text=True,
+                    capture_output=True,
+                    timeout=10
+                )
+
+            elif lenguaje == "javascript":
+                archivo = os.path.join(tmpdir, "program.js")
+                with open(archivo, "w") as f:
+                    f.write(codigo)
+                result = subprocess.run(
+                    ["node", archivo],
+                    input=entrada,
+                    text=True,
+                    capture_output=True,
+                    timeout=10
+                )
+
+            elif lenguaje == "php":
+                archivo = os.path.join(tmpdir, "program.php")
+                with open(archivo, "w") as f:
+                    f.write(codigo)
+                result = subprocess.run(
+                    ["php", archivo],
+                    input=entrada,
+                    text=True,
+                    capture_output=True,
+                    timeout=10
+                )
+
+            else:
+                return jsonify({"error": "Lenguaje no soportado"}), 400
+
+        except subprocess.TimeoutExpired:
+            return jsonify({"stdout": "", "stderr": "⏰ Tiempo de ejecución excedido."})
+        except Exception as e:
+            return jsonify({"stdout": "", "stderr": str(e)})
+
+    return jsonify({
+        "stdout": result.stdout,
+        "stderr": result.stderr
+    })
+
 
 
 if __name__ == "__main__":

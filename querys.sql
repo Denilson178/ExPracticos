@@ -95,19 +95,6 @@ CREATE TABLE Intentos_Examen (
 );
 
 -- =======================
--- TABLA RESPUESTAS DE EJERCICIOS
-CREATE TABLE Respuestas (
-    id_respuesta INT AUTO_INCREMENT PRIMARY KEY,
-    id_intento INT NOT NULL,
-    id_ejercicio INT NOT NULL,
-    codigo_entregado TEXT NOT NULL,
-    calificacion DECIMAL(5,2) DEFAULT 0.00,
-    retroalimentacion TEXT NULL,
-    fecha_envio TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (id_intento) REFERENCES Intentos_Examen(id_intento),
-    FOREIGN KEY (id_ejercicio) REFERENCES Ejercicios(id_ejercicio)
-);
-
 -- NUEVA TABLA CREADA
 CREATE TABLE Envios_Codigo (
     id_envio INT AUTO_INCREMENT PRIMARY KEY,
@@ -131,3 +118,5 @@ ALTER TABLE Ejercicios
 ALTER TABLE Examenes
 ADD COLUMN hora_inicio TIME NULL, -- Añadido con alter table
 ADD COLUMN tiempo_limite INT NULL, -- Añadido con alter table
+
+DROP TABLE Respuestas; -- eliminamos la tabla respuestas

@@ -271,6 +271,7 @@
     let pyodideReady=false, pyodide, lastRun={success:false,userOutput:"",expected:"",grade:0,errorMessage:""};
     async function loadPyodideAndPackages(){ document.getElementById('execStatus').textContent="Cargando runtime de Python…"; pyodide=await loadPyodide(); pyodideReady=true; document.getElementById('execStatus').textContent="Listo"; }
 
+    /* Funcion para python solamente
     async function runCode(){
       if(!pyodideReady) await loadPyodideAndPackages();
       termWriteln("▶ Ejecutando…");
@@ -301,7 +302,63 @@
         document.getElementById('execStatus').textContent="Error de ejecución";
         termWriteln("\n✖ Error:\n"+err+"\n");
       }
+    }*/
+
+    //Funcion para lenguajes variables
+    async function runCode() {
+      const code = cm.getValue();
+      const inputData = document.getElementById('problemInput').value;
+      
+      if(language === "python"){ 
+        // Usar Pyodide (lo que ya tienes)
+        if(!pyodideReady) await loadPyodideAndPackages();
+          termWriteln("▶ Ejecutando…");
+          document.getElementById('execStatus').className="badge rounded-pill text-bg-warning";
+          document.getElementById('execStatus').textContent="Ejecutando…";
+
+          const code=cm.getValue();
+          const inputData=document.getElementById('problemInput').value;
+          let captured="", capturedErr="", idx=0;
+          pyodide.setStdout({batched:(s)=>{captured+=s;termWrite(s);}});
+          pyodide.setStderr({batched:(s)=>{capturedErr+=s;termWrite(s);}});
+          const lines=inputData.replace(/\r\n/g,"\n").split("\n");
+          pyodide.setStdin({readline:()=> idx<lines.length?lines[idx++]+"\n":"" });
+
+          try{
+            await pyodide.runPythonAsync(code);
+            lastRun.success=(capturedErr.trim()==="");
+            lastRun.userOutput=captured;
+            lastRun.errorMessage=capturedErr;
+            document.getElementById('execStatus').className="badge rounded-pill text-bg-success";
+            document.getElementById('execStatus').textContent="Completado";
+            termWriteln("✔ Finalizado");
+          }catch(err){
+            lastRun.success=false;
+            lastRun.userOutput=captured;
+            lastRun.errorMessage=String(err);
+            document.getElementById('execStatus').className="badge rounded-pill text-bg-danger";
+            document.getElementById('execStatus').textContent="Error de ejecución";
+            termWriteln("\n✖ Error:\n"+err+"\n");
+          }
+      } else {
+        // Enviar al backend
+        const resp = await fetch("/ejecutar_codigo", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            lenguaje: language,
+            codigo: code,
+            entrada: inputData
+          })
+        });
+        const result = await resp.json();
+        term.textContent = result.stdout + "\n" + result.stderr;
+        lastRun.success = result.stderr.trim() === "";
+        lastRun.userOutput = result.stdout;
+        lastRun.errorMessage = result.stderr;
+      }
     }
+
 
     async function submitSolution(){
       if (usadosLocales >= limiteIntentos) {
@@ -371,8 +428,8 @@
         }
     }  
 
-    runBtn.addEventListener('click', ()=>{ if(remaining<=0)return; runCode(); });
-    submitBtn.addEventListener('click', ()=>{ if(remaining<=0)return; submitSolution(); });
+    runBtn.addEventListener('click', ()=>{ if(remainingLocal<=0)return; runCode(); });
+    submitBtn.addEventListener('click', ()=>{ if(remainingLocal<=0)return; submitSolution(); });
 
     initEditor();
 

@@ -4,9 +4,6 @@
     <meta charset="UTF-8">
     <title>CodyPracti - Presentar Examen</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- CodeMirror CSS -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/codemirror.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/theme/dracula.min.css">
     <style>
         body { background: linear-gradient(to right, #e6f7e6, #ff6f61); }
         .alumno-nombre { font-weight: bold; margin: 20px 0; font-size: 1.2rem; }
@@ -16,42 +13,27 @@
         }
         .estado-no { color: red; font-weight: bold; }
         .estado-si { color: green; font-weight: bold; }
-        .CodeMirror { height: 600px; font-size: 1rem; }
-        /* --- Ajustes de CodeMirror para que los números no tapen el código --- */
-        .CodeMirror-gutters {
-            background: #f7f7f7;
-            border-right: 1px solid #ddd;
-            min-width: 40px;        /* ancho mínimo para los números */
-        }
-
-        .CodeMirror-linenumber {
-            padding: 0 8px 0 5px;   /* espacio interno para que no quede pegado */
-        }
-
-        .CodeMirror pre {
-            padding-left: 8px !important; /* espacio extra a la izquierda del código */
-        }
     </style>
 </head>
 <body>
-            <!-- Navbar -->
-            <nav class="navbar navbar-expand-lg navbar-light bg-light shadow">
-                <div class="container-fluid">
-                    <a class="navbar-brand fw-bold" href="#">CodyPracti</a>
-                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                        <span class="navbar-toggler-icon"></span>
-                    </button>
-                    <div class="collapse navbar-collapse" id="navbarNav">
-                        <ul class="navbar-nav ms-auto">
-                            <li class="nav-item"><a class="nav-link" href="{{ url_for('pantalla_alumno') }}">Mis Materias</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{{ url_for('examenes_alumno') }}">Exámenes</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{{ url_for('calif_alumno') }}">Calificaciones</a></li>
-                            <li class="nav-item"><a class="nav-link" href="{{ url_for('perfil_alumno') }}">Perfil</a></li>
-                            <li class="nav-item"><a class="nav-link text-danger" href="{{ url_for('logout') }}">Cerrar Sesión</a></li>
-                        </ul>
-                    </div>
-                </div>
-            </nav>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-light bg-light shadow">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold" href="#">CodyPracti</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('pantalla_alumno') }}">Mis Materias</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('examenes_alumno') }}">Exámenes</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('calif_alumno') }}">Calificaciones</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url_for('perfil_alumno') }}">Perfil</a></li>
+                    <li class="nav-item"><a class="nav-link text-danger" href="{{ url_for('logout') }}">Cerrar Sesión</a></li>
+                </ul>
+            </div>
+        </div>
+    </nav>
 
     <div class="container mt-4">
         <div class="alumno-nombre">
@@ -73,164 +55,34 @@
                             <span class="estado-no">No</span>
                         {% endif %}
                     </p>
-                    <button class="btn btn-primary btn-sm"
-                            data-bs-toggle="modal"
-                            data-bs-target="#modalEditor"
-                            onclick="cargarEjercicio('{{ ej.id_ejercicio }}', '{{ ej.titulo }}', '{{ ej.descripcion }}')">
-                        Texto
-                    </button>
-                    <a class="btn btn-secondary" href="{{ url_for('editor_codigo', id_examen=examen['id_examen'], id_ejercicio=ej['id_ejercicio']) }}">                 
-                        Editor de código
+                    <a class="btn btn-primary" href="{{ url_for('editor_codigo', id_examen=examen['id_examen'], id_ejercicio=ej['id_ejercicio']) }}">
+                        Resolver en editor de código
                     </a>
-                    
                 </div>
             </div>
             {% endfor %}
         </div>
-    </div>
-
-    <!-- Modal -->
-    <div class="modal fade" id="modalEditor" tabindex="-1">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="tituloEjercicio">Ejercicio</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <p id="descripcionEjercicio"></p>
-                    <textarea id="codigoAlumno" placeholder="// Escribe tu código aquí"></textarea>
-                    <button class="btn btn-success mt-2" id="btnTerminar">Terminar ejercicio</button>
-                </div>
-            </div>
+        {% if ejercicios|length > 0 %}
+        <div class="text-center mt-4">
+            <button id="enviarExamen" class="btn btn-success btn-lg">Enviar examen</button>
         </div>
+        {% endif %}
+
     </div>
 
-    <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/codemirror.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.15/mode/python/python.min.js"></script>
     <script>
-    document.getElementById('modalEditor').addEventListener('shown.bs.modal', function () {
-        if (editor) {
-            editor.refresh();
-        }
-    });
-    </script>
+        document.getElementById("enviarExamen").addEventListener("click", async () => {
+            if (!confirm("¿Seguro que deseas enviar tu examen? Ya no podrás modificar tus respuestas.")) return;
 
-    <script>
-        let editor;
-        let ejercicioActual = null;
-        let intentoId = "{{ intento_id }}";
-
-        function cargarEjercicio(id, titulo, descripcion) {
-            ejercicioActual = id;
-            document.getElementById('tituloEjercicio').innerText = titulo;
-            document.getElementById('descripcionEjercicio').innerText = descripcion;
-
-            if (!editor) {
-                editor = CodeMirror.fromTextArea(document.getElementById('codigoAlumno'), {
-                    lineNumbers: true,
-                    mode: 'python',
-                    theme: 'dracula',
-                    tabSize: 4,
-                    indentUnit: 4,
-                    matchBrackets: true,
-                    autoCloseBrackets: true
-                });
-            } else {
-                editor.setValue('');
-            }
-        }
-
-        document.getElementById('btnTerminar').addEventListener('click', async function() {
-            const codigo = editor.getValue();
-
-            const resp = await fetch("/guardar_respuesta", {
-                method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({
-                    intento_id: intentoId,
-                    ejercicio_id: ejercicioActual,
-                    codigo: codigo
-                })
-            });
-
+            const resp = await fetch("/finalizar_examen/{{ intento_id }}", { method: "POST" });
             const data = await resp.json();
             alert(data.mensaje);
 
-            var modal = bootstrap.Modal.getInstance(document.getElementById('modalEditor'));
-            modal.hide();
-
-            location.reload(); // refrescar para ver estado "Respondido"
-        });
-    </script>
-    <script>
-        // ===============================
-        // 1. Pantalla completa obligatoria
-        // ===============================
-        function entrarPantallaCompleta() {
-            let elem = document.documentElement;
-            if (elem.requestFullscreen) {
-                elem.requestFullscreen();
-            } else if (elem.mozRequestFullScreen) { // Firefox
-                elem.mozRequestFullScreen();
-            } else if (elem.webkitRequestFullscreen) { // Chrome, Safari y Opera
-                elem.webkitRequestFullscreen();
-            } else if (elem.msRequestFullscreen) { // IE/Edge
-                elem.msRequestFullscreen();
-            }
-        }
-    
-        // Forzar pantalla completa al cargar la página
-        window.onload = function() {
-            entrarPantallaCompleta();
-        };
-    
-        // Avisar si el alumno sale de pantalla completa
-        document.addEventListener("fullscreenchange", () => {
-            if (!document.fullscreenElement) {
-                alert("⚠️ Has salido de pantalla completa. Vuelve de inmediato.");
+            if (data.ok) {
+                window.location.href = "{{ url_for('examenes_alumno') }}";
             }
         });
-    
-        // =======================================
-        // 2. Bloqueo de copiar/pegar y clic derecho
-        // =======================================
-        document.addEventListener("keydown", function(e) {
-            if ((e.ctrlKey && e.key === "c") ||
-                (e.ctrlKey && e.key === "v") ||
-                (e.ctrlKey && e.key === "x")) {
-                e.preventDefault();
-                alert("🚫 No está permitido copiar, pegar o cortar durante el examen.");
-            }
-        });
-    
-        document.addEventListener("contextmenu", function(e) {
-            e.preventDefault();
-            alert("🚫 El clic derecho está deshabilitado durante el examen.");
-        });
-    
-        // ================================
-        // 3. Detección de pérdida de foco
-        // ================================
-        let vecesFuera = 0;
-    
-        window.addEventListener("blur", () => {
-            vecesFuera++;
-            alert("🚨 Has salido de la ventana del examen (" + vecesFuera + " veces).");
-    
-            // Opcional: mandar registro al servidor
-            fetch("/registrar_evento", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    intento_id: "{{ intento_id }}",
-                    evento: "perdio_foco",
-                    veces: vecesFuera
-                })
-            });
-        });
-    </script>    
+        </script>
 </body>
 </html>

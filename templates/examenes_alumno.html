@@ -75,14 +75,24 @@
                                     <span class="estado-inactivo">{{ examen.estado }}</span>
                                 {% endif %}
                             </p>
-                            {% if examen.estado == "Activo" %}
+                            {% if examen.estado_examen == "Activo" %}
+                            {% if examen.estado_intento == "terminado" %}
+                                <button class="btn btn-secondary btn-sm" disabled>Examen completado</button>
+                            {% elif examen.estado_intento == "en_curso" %}
+                                <a href="{{ url_for('presentar_examen', id_examen=examen.id_examen) }}" 
+                                    class="btn btn-warning btn-sm">
+                                    Reanudar examen
+                                </a>
+                            {% else %}
                                 <a href="{{ url_for('presentar_examen', id_examen=examen.id_examen) }}" 
                                     class="btn btn-success btn-sm">
                                     Presentar examen
                                 </a>
-                            {% else %}
-                                <button class="btn btn-secondary btn-sm" disabled>No disponible</button>
                             {% endif %}
+                        {% else %}
+                            <button class="btn btn-secondary btn-sm" disabled>No disponible</button>
+                        {% endif %}
+                        
                         </div>
                     </div>
                     {% endfor %}
