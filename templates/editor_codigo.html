@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sandbox de Ejercicios — Tipo omegaUp</title>
+  <title>Sandbox de Ejercicios</title>
 
   <!-- Bootstrap 5 -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -306,58 +306,46 @@
 
     //Funcion para lenguajes variables
     async function runCode() {
-      const code = cm.getValue();
-      const inputData = document.getElementById('problemInput').value;
-      
-      if(language === "python"){ 
-        // Usar Pyodide (lo que ya tienes)
-        if(!pyodideReady) await loadPyodideAndPackages();
-          termWriteln("▶ Ejecutando…");
-          document.getElementById('execStatus').className="badge rounded-pill text-bg-warning";
-          document.getElementById('execStatus').textContent="Ejecutando…";
+      const lenguaje = "{{ ejercicio['lenguaje'] }}";
+      const codigo = editor.getValue();
+      const salida = document.getElementById("salida");
+      salida.textContent = "Ejecutando...";
 
-          const code=cm.getValue();
-          const inputData=document.getElementById('problemInput').value;
-          let captured="", capturedErr="", idx=0;
-          pyodide.setStdout({batched:(s)=>{captured+=s;termWrite(s);}});
-          pyodide.setStderr({batched:(s)=>{capturedErr+=s;termWrite(s);}});
-          const lines=inputData.replace(/\r\n/g,"\n").split("\n");
-          pyodide.setStdin({readline:()=> idx<lines.length?lines[idx++]+"\n":"" });
+      try {
+          let respuesta;
 
-          try{
-            await pyodide.runPythonAsync(code);
-            lastRun.success=(capturedErr.trim()==="");
-            lastRun.userOutput=captured;
-            lastRun.errorMessage=capturedErr;
-            document.getElementById('execStatus').className="badge rounded-pill text-bg-success";
-            document.getElementById('execStatus').textContent="Completado";
-            termWriteln("✔ Finalizado");
-          }catch(err){
-            lastRun.success=false;
-            lastRun.userOutput=captured;
-            lastRun.errorMessage=String(err);
-            document.getElementById('execStatus').className="badge rounded-pill text-bg-danger";
-            document.getElementById('execStatus').textContent="Error de ejecución";
-            termWriteln("\n✖ Error:\n"+err+"\n");
+          // 🐍 PYTHON: se ejecuta con Pyodide (en el navegador)
+          if (lenguaje === "python") {
+              let pyodide = await loadPyodide();
+              respuesta = pyodide.runPython(codigo);
+              salida.textContent = respuesta;
+
+          } else {
+              // 💻 Otros lenguajes: se envían al backend Flask
+              const res = await fetch("/ejecutar_codigo", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                      codigo: codigo,
+                      lenguaje: lenguaje,
+                      entrada: "" // vacía, ya que no hay entrada dinámica
+                  })
+              });
+
+              const data = await res.json();
+
+              if (data.stderr && data.stderr.trim() !== "") {
+                  salida.textContent = "⚠️ Error:\n" + data.stderr;
+              } else {
+                  salida.textContent = data.stdout || "Sin salida.";
+              }
           }
-      } else {
-        // Enviar al backend
-        const resp = await fetch("/ejecutar_codigo", {
-          method: "POST",
-          headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({
-            lenguaje: language,
-            codigo: code,
-            entrada: inputData
-          })
-        });
-        const result = await resp.json();
-        term.textContent = result.stdout + "\n" + result.stderr;
-        lastRun.success = result.stderr.trim() === "";
-        lastRun.userOutput = result.stdout;
-        lastRun.errorMessage = result.stderr;
+
+      } catch (error) {
+          salida.textContent = "⚠️ Error inesperado:\n" + error;
       }
-    }
+}
+
 
 
     async function submitSolution(){

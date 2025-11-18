@@ -1163,93 +1163,73 @@ def guardar_envio_codigo():
 @app.route("/ejecutar_codigo", methods=["POST"])
 def ejecutar_codigo():
     data = request.get_json()
-    codigo = data["codigo"]
-    lenguaje = data["lenguaje"]
-    entrada = data.get("entrada","")
+    codigo = data.get("codigo", "")
+    lenguaje = data.get("lenguaje", "")
+    entrada = data.get("entrada", "")
 
-    import re
-
+    # Crear carpeta temporal segura
     with tempfile.TemporaryDirectory() as tmpdir:
         try:
+            # === 🐍 PYTHON ===
             if lenguaje == "python":
                 archivo = os.path.join(tmpdir, "main.py")
-                with open(archivo, "w") as f:
+                with open(archivo, "w", encoding="utf-8") as f:
                     f.write(codigo)
+
                 result = subprocess.run(
-                    ["python3", archivo],
+                    ["python", archivo],
                     input=entrada,
                     text=True,
                     capture_output=True,
                     timeout=10
                 )
 
-            elif lenguaje == "cpp":
-                archivo = os.path.join(tmpdir, "main.cpp")
-                with open(archivo, "w") as f:
-                    f.write(codigo)
-
-                # Compilar C++
-                compilacion = subprocess.run(
-                    ["g++", archivo, "-o", os.path.join(tmpdir, "main_cpp")],
-                    capture_output=True,
-                    text=True,
-                    timeout=10
-                )
-                if compilacion.returncode != 0:
-                    return jsonify({"stdout": "", "stderr": compilacion.stderr})
-
-                # Ejecutar C++
-                ejecucion = subprocess.run(
-                    [os.path.join(tmpdir, "main_cpp")],
-                    input=entrada,
-                    text=True,
-                    capture_output=True,
-                    timeout=10
-                )
-                result = ejecucion
-
+            # === ☕ JAVA ===
             elif lenguaje == "java":
                 archivo = os.path.join(tmpdir, "Main.java")
-                with open(archivo, "w") as f:
+                with open(archivo, "w", encoding="utf-8") as f:
                     f.write(codigo)
 
-                # Detectar nombre de la clase pública
-                match = re.search(r'public\s+class\s+(\w+)', codigo)
-                class_name = match.group(1) if match else "Main"
-
-                if not match:
-                    return jsonify({
-                        "stdout": "",
-                        "stderr": "Error: No se encontró una clase pública. Usa 'public class Main'."
-                    })
-
-                # Compilar Java
-                compile_proc = subprocess.run(
+                # Compilar
+                compilacion = subprocess.run(
                     ["javac", archivo],
                     capture_output=True,
                     text=True,
                     timeout=10
                 )
-                if compile_proc.returncode != 0:
-                    return jsonify({"stdout": "", "stderr": compile_proc.stderr})
+                if compilacion.returncode != 0:
+                    return jsonify({"stdout": "", "stderr": compilacion.stderr})
 
-                # Ejecutar Java
+                # Ejecutar
                 result = subprocess.run(
-                    ["java", "-cp", tmpdir, class_name],
-                    input=entrada,
+                    ["java", "-cp", tmpdir, "Main"],
                     text=True,
                     capture_output=True,
                     timeout=10
                 )
 
-            elif lenguaje == "csharp":
-                archivo = os.path.join(tmpdir, "Program.cs")
-                with open(archivo, "w") as f:
+            # === ⚙️ JAVASCRIPT (NODE) ===
+            elif lenguaje == "javascript":
+                archivo = os.path.join(tmpdir, "main.js")
+                with open(archivo, "w", encoding="utf-8") as f:
                     f.write(codigo)
-                exe = os.path.join(tmpdir, "program.exe")
+
+                result = subprocess.run(
+                    ["node", archivo],
+                    text=True,
+                    capture_output=True,
+                    timeout=10
+                )
+
+            # === 💻 C++ ===
+            elif lenguaje == "cpp":
+                archivo = os.path.join(tmpdir, "main.cpp")
+                exe_path = os.path.join(tmpdir, "main_cpp.exe")
+                with open(archivo, "w", encoding="utf-8") as f:
+                    f.write(codigo)
 
                 compilacion = subprocess.run(
-                    ["mcs", "-out:"+exe, archivo],
+                    ["g++", archivo, "-o", exe_path],
                     capture_output=True,
                     text=True,
                     timeout=10
@@ -1257,50 +1237,68 @@ def ejecutar_codigo():
                 if compilacion.returncode != 0:
                     return jsonify({"stdout": "", "stderr": compilacion.stderr})
 
+                # Ejecutar binario
                 result = subprocess.run(
-                    [exe],
-                    input=entrada,
+                    [exe_path],
                     text=True,
                     capture_output=True,
                     timeout=10
                 )
 
-            elif lenguaje == "javascript":
-                archivo = os.path.join(tmpdir, "program.js")
-                with open(archivo, "w") as f:
-                    f.write(codigo)
-                result = subprocess.run(
-                    ["node", archivo],
-                    input=entrada,
-                    text=True,
-                    capture_output=True,
-                    timeout=10
+            # === 🧱 C# (.NET SDK 9) ===
+            elif lenguaje == "csharp":
+                proj_dir = os.path.join(tmpdir, "csproj")
+                os.makedirs(proj_dir, exist_ok=True)
+
+                # Crear proyecto de consola temporal
+                subprocess.run(
+                    ["dotnet", "new", "console", "-n", "App", "-o", proj_dir, "--force"],
+                    capture_output=True
                 )
 
-            elif lenguaje == "php":
-                archivo = os.path.join(tmpdir, "program.php")
-                with open(archivo, "w") as f:
+                # Reemplazar el contenido del Program.cs con el código del alumno
+                ruta_program = os.path.join(proj_dir, "Program.cs")
+                with open(ruta_program, "w", encoding="utf-8") as f:
                     f.write(codigo)
+
+                # Compilar
+                compilacion = subprocess.run(
+                    ["dotnet", "build", proj_dir, "-c", "Release", "-v", "q"],
+                    capture_output=True,
+                    text=True
+                )
+                if compilacion.returncode != 0:
+                    return jsonify({"stdout": "", "stderr": compilacion.stderr})
+
+                # Ejecutar binario compilado
+                exe_path = os.path.join(proj_dir, "bin", "Release", "net9.0", "App.dll")
                 result = subprocess.run(
-                    ["php", archivo],
-                    input=entrada,
+                    ["dotnet", exe_path],
                     text=True,
                     capture_output=True,
                     timeout=10
                 )
 
             else:
-                return jsonify({"error": "Lenguaje no soportado"}), 400
+                return jsonify({"stdout": "", "stderr": "Lenguaje no soportado."})
+
+            # === Enviar salida al frontend ===
+            return jsonify({
+                "stdout": result.stdout,
+                "stderr": result.stderr
+            })
 
         except subprocess.TimeoutExpired:
-            return jsonify({"stdout": "", "stderr": "⏰ Tiempo de ejecución excedido."})
-        except Exception as e:
-            return jsonify({"stdout": "", "stderr": str(e)})
+            return jsonify({
+                "stdout": "",
+                "stderr": "Error: Tiempo máximo de ejecución excedido (10 segundos)."
+            })
 
-    return jsonify({
-        "stdout": result.stdout,
-        "stderr": result.stderr
-    })
+        except Exception as e:
+            return jsonify({
+                "stdout": "",
+                "stderr": f"Error interno: {str(e)}"
+            })
 
 
 

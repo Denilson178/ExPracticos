@@ -119,3 +119,82 @@ const n = parseInt(input);
 // Imprimir el doble
 console.log(n * 2);
 
+Testing de los lenguajes de programación EN MI DISPOSITIVO ----------------------
+
+Python // Suma de dos numeros - El programa debe leer dos números enteros
+Entrada 3 7
+Salida La suma es: 10
+Codigo base 
+a = int(input())
+b = int(input())
+
+# Tu código aquí
+Codigo correcto
+print("La suma es:", a + b)
+
+C++ // Calcular el cuadrado de un número - Imprimir el cuadrado del numero
+Entrada int n = 5;
+Salida El cuadrado es: 25
+Codigo base
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n = 5;
+    // Tu código aquí
+    return 0;
+}
+Codigo correcto
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n = 5;
+    cout << "El cuadrado es: " << n * n;
+    return 0;
+}
+
+C# // Multiplicar dos números - Calcular el producto de dos números predefinid
+Entrada int a = 4;
+int b = 6;
+Salida El producto es: 24
+codigo base
+using System;
+
+class Program {
+    static void Main() {
+        int a = 4;
+        int b = 6;
+        // Tu código aquí
+    }
+}
+codigo correcto
+using System;
+
+class Program {
+    static void Main() {
+        int a = 4;
+        int b = 6;
+        Console.WriteLine("El producto es: " + (a * b));
+    }
+}
+
+Java // Mostrar el nombre de un alumno - Mostrar el nombre guardado en variable
+Entrada String nombre = "Denilson";
+Salida Hola Denilson
+codigo base
+public class Main {
+    public static void main(String[] args) {
+        String nombre = "Denilson";
+        // Tu código aquí
+    }
+}
+codigo correcto
+public class Main {
+    public static void main(String[] args) {
+        String nombre = "Denilson";
+        System.out.println("Hola " + nombre);
+    }
+}
+
+

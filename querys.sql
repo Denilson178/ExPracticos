@@ -120,3 +120,5 @@ ADD COLUMN hora_inicio TIME NULL, -- Añadido con alter table
 ADD COLUMN tiempo_limite INT NULL, -- Añadido con alter table
 
 DROP TABLE Respuestas; -- eliminamos la tabla respuestas
+
+--Descargamos un g++ --version
