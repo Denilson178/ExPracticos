@@ -304,48 +304,89 @@
       }
     }*/
 
-    //Funcion para lenguajes variables
     async function runCode() {
-      const lenguaje = "{{ ejercicio['lenguaje'] }}";
-      const codigo = editor.getValue();
-      const salida = document.getElementById("salida");
-      salida.textContent = "Ejecutando...";
+        const lenguaje = "{{ ejercicio['lenguaje'] }}";
+        const codigo = cm.getValue();
+        const inputData = document.getElementById("problemInput").value;
+        const expected = document.getElementById("expectedOutput").value;
+        
+        termWriteln("▶ Ejecutando...");
+        document.getElementById("execStatus").className = "badge rounded-pill text-bg-warning";
+        document.getElementById("execStatus").textContent = "Ejecutando…";
 
-      try {
-          let respuesta;
+        let stdout = "", stderr = "";
 
-          // 🐍 PYTHON: se ejecuta con Pyodide (en el navegador)
-          if (lenguaje === "python") {
-              let pyodide = await loadPyodide();
-              respuesta = pyodide.runPython(codigo);
-              salida.textContent = respuesta;
+        try {
 
-          } else {
-              // 💻 Otros lenguajes: se envían al backend Flask
-              const res = await fetch("/ejecutar_codigo", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                      codigo: codigo,
-                      lenguaje: lenguaje,
-                      entrada: "" // vacía, ya que no hay entrada dinámica
-                  })
-              });
+            // ======================
+            // 🐍 PYTHON CON PYODIDE
+            // ======================
+            if (lenguaje === "python") {
+                if (!pyodideReady) {
+                    await loadPyodideAndPackages();
+                }
 
-              const data = await res.json();
+                let idx = 0;
+                const lines = inputData.replace(/\r\n/g, "\n").split("\n");
 
-              if (data.stderr && data.stderr.trim() !== "") {
-                  salida.textContent = "⚠️ Error:\n" + data.stderr;
-              } else {
-                  salida.textContent = data.stdout || "Sin salida.";
-              }
-          }
+                pyodide.setStdout({ batched: s => { stdout += s; termWrite(s); }});
+                pyodide.setStderr({ batched: s => { stderr += s; termWrite(s); }});
+                pyodide.setStdin({
+                    readline: () => idx < lines.length ? lines[idx++] + "\n" : ""
+                });
 
-      } catch (error) {
-          salida.textContent = "⚠️ Error inesperado:\n" + error;
-      }
-}
+                try {
+                    await pyodide.runPythonAsync(codigo);
+                } catch (e) {
+                    stderr = String(e);
+                }
 
+            } else {
+                // ======================
+                // 🔥 OTROS LENGUAJES VIA BACKEND
+                // ======================
+                const res = await fetch("/ejecutar_codigo", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        codigo,
+                        lenguaje,
+                        entrada: inputData
+                    })
+                });
+
+                const data = await res.json();
+                stdout = data.stdout || "";
+                stderr = data.stderr || "";
+                termWriteln(stdout);
+                if (stderr) termWriteln(stderr);
+            }
+
+            // ===== RESULTADOS =====
+            const success = (stderr.trim() === "");
+            const userOutput = stdout.trim();
+            const grade = (success && userOutput === expected.trim()) ? 100 : 0;
+
+            lastRun = {
+                success,
+                userOutput,
+                expected,
+                grade,
+                errorMessage: stderr
+            };
+
+            document.getElementById("execStatus").className =
+                success ? "badge rounded-pill text-bg-success"
+                        : "badge rounded-pill text-bg-danger";
+
+            document.getElementById("execStatus").textContent =
+                success ? "Completado" : "Error";
+
+        } catch (err) {
+            termWriteln("\n✖ Error inesperado:");
+            termWriteln(String(err));
+        }
+    }
 
 
     async function submitSolution(){

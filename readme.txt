@@ -119,7 +119,7 @@ const n = parseInt(input);
 // Imprimir el doble
 console.log(n * 2);
 
-Testing de los lenguajes de programación EN MI DISPOSITIVO ----------------------
+TESTING de los lenguajes de programación EN MI DISPOSITIVO ----------------------
 
 Python // Suma de dos numeros - El programa debe leer dos números enteros
 Entrada 3 7

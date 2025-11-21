@@ -1190,23 +1190,31 @@ def ejecutar_codigo():
                 with open(archivo, "w", encoding="utf-8") as f:
                     f.write(codigo)
 
-                # Compilar
+                # Rutas correctas
+                javac_path = r"C:\Users\denil\AppData\Local\Programs\Eclipse Adoptium\jdk-21.0.9.10-hotspot\bin\javac.exe"
+                java_path  = r"C:\Users\denil\AppData\Local\Programs\Eclipse Adoptium\jdk-21.0.9.10-hotspot\bin\java.exe"
+
+                # 🟢 Compilar
                 compilacion = subprocess.run(
-                    ["javac", archivo],
+                    [javac_path, archivo],
                     capture_output=True,
                     text=True,
                     timeout=10
                 )
+
                 if compilacion.returncode != 0:
                     return jsonify({"stdout": "", "stderr": compilacion.stderr})
 
-                # Ejecutar
+                # 🟢 Ejecutar
                 result = subprocess.run(
-                    ["java", "-cp", tmpdir, "Main"],
+                    [java_path, "-cp", tmpdir, "Main"],
+                    input=entrada,
                     text=True,
                     capture_output=True,
                     timeout=10
                 )
+
+
 
             # === ⚙️ JAVASCRIPT (NODE) ===
             elif lenguaje == "javascript":
@@ -1224,26 +1232,35 @@ def ejecutar_codigo():
             # === 💻 C++ ===
             elif lenguaje == "cpp":
                 archivo = os.path.join(tmpdir, "main.cpp")
-                exe_path = os.path.join(tmpdir, "main_cpp.exe")
+                exe_name = "main_cpp.exe"
+                exe_path = os.path.join(tmpdir, exe_name)
+
+                # Guardar el código del alumno
                 with open(archivo, "w", encoding="utf-8") as f:
                     f.write(codigo)
 
+                # 🟢 Compilar dentro del directorio temporal (soluciona WinError 2)
                 compilacion = subprocess.run(
-                    ["g++", archivo, "-o", exe_path],
+                    ["C:\\msys64\\mingw64\\bin\\g++.exe", "main.cpp", "-o", exe_name],
+                    cwd=tmpdir,               # 🔥 clave: trabajar dentro del tmpdir
                     capture_output=True,
                     text=True,
                     timeout=10
                 )
+
                 if compilacion.returncode != 0:
                     return jsonify({"stdout": "", "stderr": compilacion.stderr})
 
-                # Ejecutar binario
+                # 🟢 Ejecutar el .exe ya generado dentro del tmpdir
                 result = subprocess.run(
                     [exe_path],
                     text=True,
                     capture_output=True,
-                    timeout=10
+                    timeout=10,
+                    env={"PATH": "C:\\msys64\\mingw64\\bin;" + os.environ["PATH"]}
                 )
+
+
 
             # === 🧱 C# (.NET SDK 9) ===
             elif lenguaje == "csharp":
